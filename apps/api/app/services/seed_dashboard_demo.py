@@ -1,0 +1,185 @@
+"""Données de démonstration pour le tableau de bord (pharmacie pilote en Haïti).
+
+Usage (dev uniquement) :
+    python -m app.services.seed_dashboard_demo <tenant_slug>
+
+Crée une officine + un dépôt, ~15 articles, des lots, du stock et 90 jours
+de ventes POS et de délivrances, en gourdes (HTG). Déterministe (graine fixe).
+N'efface rien : à lancer sur un tenant de démonstration vide.
+"""
+from __future__ import annotations
+
+import random
+import sys
+import uuid
+from datetime import timedelta
+
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
+
+from app.models.batch import Batch
+from app.models.controlled import ControlledRegister
+from app.models.dispensing import Dispensing, DispensingLine
+from app.models.exchange_rate import ExchangeRate
+from app.models.medication import Medication
+from app.models.patient import Patient
+from app.models.pos import PosPayment, PosSale, PosSaleLine
+from app.models.prescription import Prescription
+from app.models.procurement import PurchaseOrder
+from app.models.product import Product
+from app.models.stock import StockItem
+from app.models.supplier import Supplier
+from app.models.warehouse import Warehouse, WarehouseLocation, WarehouseZone
+from app.services.dashboard_service import _day_start, local_now
+
+# (code, nom, dosage, réglementé, prix de vente HTG, coût HTG, ventes/jour moyennes)
+MEDS = [
+    ("PARA500", "Paracétamol", "500 mg", False, 75, 30, 14),
+    ("AMOX500", "Amoxicilline", "500 mg", False, 250, 120, 7),
+    ("SRO", "Sels de réhydratation orale", "sachet", False, 60, 22, 9),
+    ("IBU400", "Ibuprofène", "400 mg", False, 125, 55, 6),
+    ("METRO250", "Métronidazole", "250 mg", False, 150, 65, 4),
+    ("ALU", "Artéméther/Luméfantrine", "20/120 mg", False, 650, 380, 3),
+    ("OMEP20", "Oméprazole", "20 mg", False, 300, 140, 3),
+    ("METF500", "Metformine", "500 mg", False, 400, 210, 3),
+    ("AMLO5", "Amlodipine", "5 mg", False, 350, 160, 3),
+    ("CIPRO500", "Ciprofloxacine", "500 mg", False, 450, 230, 2),
+    ("DIAZ5", "Diazépam", "5 mg", True, 300, 120, 1),
+    ("TRAM50", "Tramadol", "50 mg", True, 500, 260, 1),
+]
+PRODUCTS = [
+    ("GEL-HA", "Gel hydroalcoolique 100 ml", 200, 90, 4),
+    ("SAV-ANT", "Savon antiseptique", 150, 70, 4),
+    ("COUCH-M", "Couches bébé taille M (x20)", 1250, 820, 1),
+]
+PAYMENTS = [("cash", 0.55), ("mobile", 0.30), ("card", 0.10), ("insurance", 0.05)]
+
+
+def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed: int = 509) -> None:
+    rnd = random.Random(seed)
+    now = local_now()
+    today = now.date()
+
+    db.add(ExchangeRate(tenant_id=tenant_id, rate_date=today, htg_per_usd=131.5, source="BRH"))
+
+    whs = []
+    for code, name, wtype in (("OFF", "Officine centrale · Pétion-Ville", "main"),
+                              ("DEP", "Dépôt Delmas", "reserve")):
+        wh = Warehouse(tenant_id=tenant_id, code=code, name=name, type=wtype)
+        db.add(wh); db.flush()
+        z = WarehouseZone(tenant_id=tenant_id, warehouse_id=wh.id, code="Z1", name="Zone principale")
+        db.add(z); db.flush()
+        loc = WarehouseLocation(tenant_id=tenant_id, zone_id=z.id, code="L1", name="Rayon 1")
+        db.add(loc); db.flush()
+        whs.append((wh, loc))
+    officine, depot = whs
+
+    catalog = []  # (item_type, id, batch, price, cost, per_day, controlled)
+    for code, name, strength, ctrl, price, cost, per_day in MEDS:
+        m = Medication(tenant_id=tenant_id, code=code, name=name, strength=strength,
+                       is_controlled=ctrl, requires_prescription=ctrl)
+        db.add(m); db.flush()
+        catalog.append(["medication", m.id, None, price, cost, per_day, ctrl])
+    for sku, name, price, cost, per_day in PRODUCTS:
+        p = Product(tenant_id=tenant_id, sku=sku, name=name)
+        db.add(p); db.flush()
+        catalog.append(["product", p.id, None, price, cost, per_day, False])
+
+    for i, item in enumerate(catalog):
+        t, iid, _, price, cost, per_day, _ = item
+        expiry = today + timedelta(days=rnd.choice([12, 25, 45, 120, 300, 540]) if i % 3 == 0 else rnd.randint(150, 700))
+        b = Batch(tenant_id=tenant_id, item_type=t, item_id=iid, lot_number=f"L{rnd.randint(10000, 99999)}",
+                  expiry_date=expiry, unit_cost=cost)
+        db.add(b); db.flush()
+        item[2] = b.id
+        on_hand = per_day * rnd.randint(2, 25)
+        reorder = per_day * 7
+        db.add(StockItem(tenant_id=tenant_id, warehouse_id=officine[0].id, location_id=officine[1].id,
+                         item_type=t, item_id=iid, batch_id=b.id, quantity=on_hand, reorder_level=reorder))
+        db.add(StockItem(tenant_id=tenant_id, warehouse_id=depot[0].id, location_id=depot[1].id,
+                         item_type=t, item_id=iid, batch_id=b.id, quantity=per_day * rnd.randint(20, 60),
+                         reorder_level=per_day * 14))
+
+    # Un lot déjà périmé encore en rayon
+    t, iid, _, price, cost, *_ = catalog[3]
+    old = Batch(tenant_id=tenant_id, item_type=t, item_id=iid, lot_number="L-EXP01",
+                expiry_date=today - timedelta(days=4), unit_cost=cost)
+    db.add(old); db.flush()
+    db.add(StockItem(tenant_id=tenant_id, warehouse_id=officine[0].id, location_id=officine[1].id,
+                     item_type=t, item_id=iid, batch_id=old.id, quantity=6))
+
+    patient = Patient(tenant_id=tenant_id, first_name="Marie", last_name="Joseph")
+    db.add(patient); db.flush()
+
+    weekday_factor = [1.0, 0.95, 1.0, 1.05, 1.2, 1.35, 0.55]
+    for back in range(days - 1, -1, -1):
+        d = today - timedelta(days=back)
+        day_start = _day_start(d)
+        trend = 0.85 + 0.3 * (days - back) / days
+        n_sales = int(rnd.gauss(38, 6) * weekday_factor[d.weekday()] * trend)
+        open_h, close_h = 8, 20
+        for _ in range(max(n_sales, 0)):
+            hour = rnd.triangular(open_h, close_h, 11.5)
+            when = day_start + timedelta(hours=hour)
+            if when > now:
+                continue
+            picks = rnd.sample([c for c in catalog if not c[6]], k=rnd.choice([1, 1, 2, 2, 3]))
+            sale = PosSale(tenant_id=tenant_id, warehouse_id=officine[0].id,
+                           sale_number=f"S-{uuid.uuid4().hex[:10]}", sold_at=when, status="completed")
+            db.add(sale); db.flush()
+            total = 0.0
+            for t, iid, bid, price, cost, *_ in picks:
+                q = rnd.choice([1, 1, 1, 2, 2, 3])
+                db.add(PosSaleLine(sale_id=sale.id, item_type=t, item_id=iid, batch_id=bid, quantity=q,
+                                   unit_price=price, tax_rate=0, line_total=price * q))
+                total += price * q
+            sale.subtotal = sale.total = total
+            method = rnd.choices([m for m, _ in PAYMENTS], weights=[w for _, w in PAYMENTS])[0]
+            db.add(PosPayment(sale_id=sale.id, method=method, amount=total, paid_at=when))
+
+        # Délivrances sur ordonnance (dont réglementés)
+        for _ in range(rnd.randint(2, 6)):
+            when = day_start + timedelta(hours=rnd.uniform(9, 18))
+            if when > now:
+                continue
+            t, iid, bid, price, cost, per_day, ctrl = rnd.choice(catalog[:12])
+            rx = Prescription(tenant_id=tenant_id, patient_id=patient.id, issued_date=d, status="dispensed",
+                              created_at=when)
+            db.add(rx); db.flush()
+            q = rnd.choice([1, 2])
+            ins = round(price * q * rnd.choice([0, 0, 0.5, 0.8]), 2)
+            disp = Dispensing(tenant_id=tenant_id, prescription_id=rx.id, patient_id=patient.id,
+                              warehouse_id=officine[0].id, dispensed_at=when, total_amount=price * q,
+                              insurance_covered=ins, patient_paid=price * q - ins)
+            db.add(disp); db.flush()
+            db.add(DispensingLine(dispensing_id=disp.id, item_type=t, item_id=iid, batch_id=bid, quantity=q,
+                                  unit_price=price, controlled_flag=ctrl))
+            if ctrl:
+                db.add(ControlledRegister(tenant_id=tenant_id, medication_id=iid, batch_id=bid, direction="out",
+                                          quantity=q, dispensing_id=disp.id, prescription_id=rx.id,
+                                          performed_at=when, witness_by=None if back == 0 else uuid.uuid4()))
+
+    for status in ("received", "received", "validated", "partially_dispensed", "received"):
+        db.add(Prescription(tenant_id=tenant_id, patient_id=patient.id, issued_date=today, status=status))
+
+    sup = Supplier(tenant_id=tenant_id, name="Distributeur pharmaceutique (démo)")
+    db.add(sup); db.flush()
+    for n, status in enumerate(("draft", "sent", "sent", "partial", "received")):
+        db.add(PurchaseOrder(tenant_id=tenant_id, supplier_id=sup.id, order_number=f"BC-{1001 + n}",
+                             status=status, order_date=today - timedelta(days=n * 3)))
+    db.flush()
+
+
+if __name__ == "__main__":  # pragma: no cover
+    from app.core.db import SessionLocal
+    from app.models.tenant import Tenant
+
+    slug = sys.argv[1]
+    with SessionLocal() as db:
+        tenant = db.scalar(select(Tenant).where(Tenant.slug == slug))
+        if not tenant:
+            sys.exit(f"Tenant introuvable : {slug}")
+        db.execute(text("SELECT set_config('app.tenant_id', :tid, true)"), {"tid": str(tenant.id)})
+        seed_dashboard_demo(db, tenant.id)
+        db.commit()
+        print(f"Données de démonstration créées pour {slug}")
