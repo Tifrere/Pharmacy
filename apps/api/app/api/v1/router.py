@@ -1,0 +1,60 @@
+from fastapi import APIRouter
+
+from app.api.v1 import (
+    auth,
+    batches,
+    controlled,
+    counts,
+    customers,
+    dashboard,
+    dispensings,
+    exports,
+    imports,
+    inventories,
+    medications,
+    patients,
+    pharmacovigilance,
+    pos,
+    prescriptions,
+    pricing,
+    procurement,
+    products,
+    reports,
+    reservations,
+    returns,
+    safety,
+    stock,
+    suppliers,
+    transfers,
+    users,
+    warehouses,
+)
+
+api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(auth.router)
+api_router.include_router(dashboard.router)
+api_router.include_router(counts.router)
+api_router.include_router(users.router)
+api_router.include_router(medications.router)
+api_router.include_router(products.router)
+api_router.include_router(patients.router)
+api_router.include_router(customers.router)
+api_router.include_router(suppliers.router)
+api_router.include_router(warehouses.router)
+api_router.include_router(batches.router)
+api_router.include_router(stock.router)
+api_router.include_router(reservations.router)
+api_router.include_router(procurement.router)
+api_router.include_router(transfers.router)
+api_router.include_router(inventories.router)
+api_router.include_router(returns.router)
+api_router.include_router(prescriptions.router)
+api_router.include_router(dispensings.router)
+api_router.include_router(pos.router)
+api_router.include_router(controlled.router)
+api_router.include_router(safety.router)
+api_router.include_router(pricing.router)
+api_router.include_router(pharmacovigilance.router)
+api_router.include_router(imports.router)
+api_router.include_router(exports.router)
+api_router.include_router(reports.router)

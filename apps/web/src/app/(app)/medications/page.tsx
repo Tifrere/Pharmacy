@@ -1,0 +1,160 @@
+"use client";
+import { useState } from "react";
+import AppShell from "@/components/AppShell";
+import DataTable, { Column } from "@/components/DataTable";
+import CrudModal from "@/components/CrudModal";
+import ImportButton from "@/components/ImportButton";
+import ExportButton from "@/components/ExportButton";
+import Pagination from "@/components/Pagination";
+import { useList } from "@/hooks/useList";
+import { apiFetch } from "@/lib/api";
+
+type Medication = {
+  id: string; code: string; name: string; dci: string | null;
+  form: string | null; strength: string | null; atc_code: string | null;
+  barcode: string | null; is_controlled: boolean;
+  requires_prescription: boolean; default_tax_rate: number; is_active: boolean;
+};
+
+const empty: Partial<Medication> = {
+  code: "", name: "", dci: "", form: "", strength: "", atc_code: "", barcode: "",
+  is_controlled: false, requires_prescription: false, default_tax_rate: 0, is_active: true,
+};
+
+export default function MedicationsPage() {
+  const list = useList<Medication>("medications", "name");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<Medication> | null>(null);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+
+  async function save() {
+    if (!editing) return;
+    setSaveErr(null);
+    const body = { ...editing };
+    delete (body as any).id;
+    try {
+      if ((editing as any).id) {
+        await apiFetch(`/api/v1/medications/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
+      } else {
+        await apiFetch("/api/v1/medications", { method: "POST", body: JSON.stringify(body) });
+      }
+      setModalOpen(false);
+      await list.reload();
+    } catch (e: any) {
+      setSaveErr(e.message);
+    }
+  }
+
+  async function remove(row: Medication) {
+    if (!confirm(`Supprimer ${row.name} ?`)) return;
+    await apiFetch(`/api/v1/medications/${row.id}`, { method: "DELETE" });
+    await list.reload();
+  }
+
+  const columns: Column<Medication>[] = [
+    { key: "code", label: "Code", sortable: true },
+    { key: "name", label: "Nom", sortable: true },
+    { key: "dci", label: "DCI", sortable: true },
+    { key: "form", label: "Forme" },
+    { key: "strength", label: "Dosage" },
+    { key: "atc_code", label: "ATC", sortable: true },
+    { key: "is_controlled", label: "Réglementé", render: (r) => (r.is_controlled ? "✅" : "—") },
+    { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
+  ];
+
+  return (
+    <AppShell>
+      <div className="p-8 space-y-4">
+        <header className="flex items-center justify-between gap-4 flex-wrap">
+          <div>
+            <h1 className="text-2xl font-bold">Médicaments</h1>
+            <p className="text-sm text-slate-500">{list.total} références</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <ImportButton entity="medications" onDone={list.reload} />
+            <ExportButton entity="medications" />
+            <button
+              className="bg-black text-white px-4 py-2 rounded"
+              onClick={() => { setEditing({ ...empty }); setModalOpen(true); }}
+            >
+              + Nouveau
+            </button>
+          </div>
+        </header>
+
+        <input
+          className="border p-2 rounded w-full max-w-sm"
+          placeholder="Rechercher nom, DCI, code, ATC…"
+          value={list.q}
+          onChange={(e) => list.setQ(e.target.value)}
+        />
+
+        {list.error && <p className="text-red-600 text-sm">{list.error}</p>}
+
+        <DataTable
+          columns={columns}
+          rows={list.items}
+          loading={list.loading}
+          sort={list.sort}
+          dir={list.dir}
+          onSort={list.toggleSort}
+          onEdit={(r) => { setEditing(r); setModalOpen(true); }}
+          onDelete={remove}
+        />
+
+        <Pagination
+          page={list.page}
+          pages={list.pages}
+          total={list.total}
+          size={list.size}
+          onPage={list.setPage}
+          onSize={list.setSize}
+        />
+
+        <CrudModal
+          open={modalOpen}
+          title={(editing as any)?.id ? "Éditer médicament" : "Nouveau médicament"}
+          onClose={() => setModalOpen(false)}
+        >
+          {editing && (
+            <div className="space-y-2">
+              <Field label="Code" value={editing.code ?? ""} onChange={(v) => setEditing({ ...editing, code: v })} />
+              <Field label="Nom" value={editing.name ?? ""} onChange={(v) => setEditing({ ...editing, name: v })} />
+              <Field label="DCI" value={editing.dci ?? ""} onChange={(v) => setEditing({ ...editing, dci: v })} />
+              <Field label="Forme" value={editing.form ?? ""} onChange={(v) => setEditing({ ...editing, form: v })} />
+              <Field label="Dosage" value={editing.strength ?? ""} onChange={(v) => setEditing({ ...editing, strength: v })} />
+              <Field label="ATC" value={editing.atc_code ?? ""} onChange={(v) => setEditing({ ...editing, atc_code: v })} />
+              <Field label="Code-barres" value={editing.barcode ?? ""} onChange={(v) => setEditing({ ...editing, barcode: v })} />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!!editing.is_controlled} onChange={(e) => setEditing({ ...editing, is_controlled: e.target.checked })} />
+                Médicament réglementé
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!!editing.requires_prescription} onChange={(e) => setEditing({ ...editing, requires_prescription: e.target.checked })} />
+                Ordonnance requise
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!!editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />
+                Actif
+              </label>
+              {saveErr && <p className="text-red-600 text-sm">{saveErr}</p>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>Annuler</button>
+                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>Enregistrer</button>
+              </div>
+            </div>
+          )}
+        </CrudModal>
+      </div>
+    </AppShell>
+  );
+}
+
+function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block text-sm">
+      <span className="text-slate-600">{label}</span>
+      <input className="border p-2 rounded w-full mt-1" value={value} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}

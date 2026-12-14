@@ -1,13 +1,98 @@
 # NEURYNEX Pharmacy
 
 Plateforme autonome de gestion et d'intelligence pour pharmacies, développée par CARIBEXA.
-Pilote en Haïti (montants en HTG avec affichage USD au taux du jour, interface en français et en Kreyòl).
+Pilote en Haïti : montants stockés en HTG avec affichage USD au taux du jour, interface en français et en Kreyòl, journées comptées à l'heure d'Haïti.
 
-Stack : FastAPI + SQLAlchemy 2 + PostgreSQL (multi-tenant avec RLS), Next.js 14 / TypeScript / Tailwind.
+Stack : FastAPI + SQLAlchemy 2 + PostgreSQL 16 (multi-tenant avec RLS) · Next.js 14 / TypeScript / Tailwind.
 
-## Contenu actuel
+```
+apps/api      API FastAPI, migrations Alembic (0001 à 0010), tests pytest
+apps/web      Interface Next.js (tableau de bord futuriste, référentiels, ventes, stocks)
+infra/docker  docker-compose (Postgres, Redis, API, Web)
+docs/         Guide du tableau de bord et captures
+```
 
-Ce dépôt contient pour l'instant le **bloc tableau de bord** (`apps/api` et `apps/web`), à poser sur le code des phases 0 à 3.
-Le guide d'intégration et les captures sont dans [`docs/dashboard/`](docs/dashboard/INTEGRATION.md).
+## Démarrer sous WSL (Windows)
 
-Les phases 0 à 3 (socle, référentiels, stock et logistique, vente et délivrance) seront ajoutées ensuite.
+### 1. Prérequis (une seule fois)
+
+1. Installer **Docker Desktop** pour Windows.
+2. Docker Desktop → *Settings* → *General* : cocher **Use the WSL 2 based engine**.
+3. *Settings* → *Resources* → *WSL integration* : activer votre distribution (Ubuntu).
+4. Dans le terminal Ubuntu, vérifier : `docker --version` et `docker compose version`.
+
+Travaillez **dans le système de fichiers Linux** (par exemple `~/projets/pharmacy`) et non sous `/mnt/c/...` : c'est beaucoup plus rapide et le rechargement à chaud fonctionne.
+
+### 2. Lancer l'application
+
+```bash
+cd ~/projets/pharmacy
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+
+cd infra/docker
+docker compose up -d --build        # Postgres, Redis, API (migrations auto), Web
+docker compose logs -f api          # attendre « Application startup complete »
+```
+
+### 3. Charger les données de démonstration
+
+```bash
+docker compose exec api python -m scripts.seed_demo                 # 2 pharmacies, utilisateurs, stock
+docker compose exec api python -m app.services.seed_dashboard_demo demo   # 30 jours de ventes pour le tableau de bord
+```
+
+### 4. Ouvrir
+
+- Interface : http://localhost:3000
+- API (documentation interactive) : http://localhost:8000/docs
+- Connexion démo : pharmacie `demo`, e-mail `admin.demo@example.com`, mot de passe `demo12345`
+  (seconde pharmacie : `demo2` / `admin.demo2@example.com` / `demo12345`)
+
+### 5. Lancer les tests
+
+Les tests vident les tables : ils tournent sur une base séparée `neurynex_test`, créée automatiquement au premier démarrage de Postgres.
+
+```bash
+docker compose exec api ./scripts/run_tests.sh
+docker compose exec api ruff check app tests
+```
+
+Si la base `neurynex_test` n'existe pas (volume Postgres créé avant ce dépôt) :
+`docker compose exec db psql -U neurynex -c "CREATE DATABASE neurynex_test OWNER neurynex;"`
+
+### Commandes utiles
+
+```bash
+docker compose ps                     # état des services
+docker compose restart api            # redémarrer l'API
+docker compose exec db psql -U neurynex neurynex_pharmacy
+docker compose down                   # arrêter (les données restent)
+docker compose down -v                # arrêter ET effacer la base
+```
+
+## Ce qui fonctionne
+
+- **Socle (phase 0)** : multi-pharmacies isolées par RLS PostgreSQL, comptes, rôles et permissions, JWT, audit, invitations.
+- **Référentiels (phase 1)** : médicaments, produits, patients, clients, fournisseurs ; recherche sans accents, suppression logique, import CSV, export Excel/PDF.
+- **Stocks et logistique (phase 2)** : entrepôts, zones, emplacements, lots avec péremption, mouvements, inventaires, transferts, réservations, bons de commande, réception.
+- **Vente et délivrance (phase 3)** : ordonnances (validation par un pharmacien), délivrance FEFO, caisse (POS) avec annulation, registre des médicaments réglementés (inaltérable), contrôles allergies et interactions, pharmacovigilance, listes de prix avec dates de validité et promotions.
+- **Tableau de bord** : ventes du jour, valeur du stock, marge brute, ruptures, péremptions, alertes, graphiques ; FR/Kreyòl ; HTG/USD au taux du jour.
+
+L'IA n'autorise jamais seule une délivrance de médicament réglementé, ne modifie pas une ordonnance et ne recommande aucune substitution sans validation professionnelle.
+
+## Corrections apportées au code d'origine
+
+- Migration 0008 terminée (droits et `downgrade`), migration 0003 corrigée (`f_unaccent` IMMUTABLE, identifiant de révision trop long).
+- Colonnes `Mapped[object]` sans type (l'API ne démarrait pas).
+- **Isolation entre pharmacies** : le propriétaire de la base contournait la RLS ; migration 0010 et rôle `neurynex_app` appliqué à chaque transaction.
+- `tenant_id` rempli automatiquement, import CSV qui n'efface plus les lignes valides en cas d'erreur, exports Excel et journaux d'audit avec UUID, routers manquants (produits, patients, clients, fournisseurs).
+- Promotions et dates de validité des listes de prix désormais appliquées (calculées à l'heure d'Haïti).
+- 73 tests backend au vert (dont 6 nouveaux pour la phase 3), lint propre, build Next.js réussi, 21 pages vérifiées dans le navigateur.
+
+## Reste à faire
+
+- Écran de caisse complet (saisie au scanner, encaissement) et formulaires de saisie des pages de la phase 3 (actuellement en lecture).
+- Modules suivants : finance, WhatsApp AI, commandes en ligne, Pharmacy AI, BI, conformité.
+- Traductions en Kreyòl à faire relire par l'équipe pilote.
+- Mode production (images Docker optimisées, secrets réels : changer `JWT_SECRET`).

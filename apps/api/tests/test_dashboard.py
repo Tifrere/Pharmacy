@@ -1,6 +1,6 @@
 """Tests du tableau de bord (KPI réels, séries, alertes, taux HTG/USD, isolation)."""
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import timedelta
 
 import jwt
 import pytest

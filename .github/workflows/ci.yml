@@ -1,0 +1,40 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: neurynex
+          POSTGRES_PASSWORD: neurynex_dev
+          POSTGRES_DB: neurynex_pharmacy
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      DATABASE_URL: postgresql+psycopg://neurynex:neurynex_dev@localhost:5432/neurynex_pharmacy
+      TEST_DATABASE_URL: postgresql+psycopg://neurynex:neurynex_dev@localhost:5432/neurynex_pharmacy
+      JWT_SECRET: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e "apps/api[dev]"
+      - run: cd apps/api && alembic upgrade head
+      - run: cd apps/api && ruff check app tests
+      - run: cd apps/api && pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: cd apps/web && npm install --no-audit --no-fund
+      - run: cd apps/web && npm run build

@@ -1,0 +1,111 @@
+"use client";
+import { useEffect, useState } from "react";
+import AppShell from "@/components/AppShell";
+import DataTable, { Column } from "@/components/DataTable";
+import CrudModal from "@/components/CrudModal";
+import { apiFetch } from "@/lib/api";
+
+type Product = {
+  id: string;
+  sku: string;
+  name: string;
+  category: string | null;
+  brand: string | null;
+  barcode: string | null;
+  is_active: boolean;
+};
+
+type Page<T> = { items: T[]; total: number; page: number; size: number };
+
+export default function ProductsPage() {
+  const [rows, setRows] = useState<Product[]>([]);
+  const [total, setTotal] = useState(0);
+  const [q, setQ] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<Product> | null>(null);
+
+  async function load() {
+    const res = await apiFetch<Page<Product>>(`/api/v1/products?q=${encodeURIComponent(q)}&size=50`);
+    setRows(res.items);
+    setTotal(res.total);
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [q]);
+
+  async function save() {
+    if (!editing) return;
+    const body = { ...editing };
+    delete (body as any).id;
+    if ((editing as any).id) {
+      await apiFetch(`/api/v1/products/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
+    } else {
+      await apiFetch("/api/v1/products", { method: "POST", body: JSON.stringify(body) });
+    }
+    setModalOpen(false);
+    await load();
+  }
+
+  async function remove(row: Product) {
+    if (!confirm(`Supprimer ${row.name} ?`)) return;
+    await apiFetch(`/api/v1/products/${row.id}`, { method: "DELETE" });
+    await load();
+  }
+
+  const columns: Column<Product>[] = [
+    { key: "sku", label: "SKU" },
+    { key: "name", label: "Nom" },
+    { key: "category", label: "Catégorie" },
+    { key: "brand", label: "Marque" },
+    { key: "barcode", label: "Code-barres" },
+    { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
+  ];
+
+  return (
+    <AppShell>
+      <div className="p-8 space-y-4">
+        <header className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">Autres produits</h1>
+            <p className="text-sm text-slate-500">{total} références</p>
+          </div>
+          <button
+            className="bg-black text-white px-4 py-2 rounded"
+            onClick={() => { setEditing({ sku: "", name: "", is_active: true }); setModalOpen(true); }}
+          >
+            + Nouveau
+          </button>
+        </header>
+        <input
+          className="border p-2 rounded w-full max-w-sm"
+          placeholder="Rechercher…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <DataTable
+          columns={columns}
+          rows={rows}
+          onEdit={(r) => { setEditing(r); setModalOpen(true); }}
+          onDelete={remove}
+        />
+        <CrudModal open={modalOpen} title={(editing as any)?.id ? "Éditer produit" : "Nouveau produit"} onClose={() => setModalOpen(false)}>
+          {editing && (
+            <div className="space-y-2">
+              <input className="border p-2 rounded w-full" placeholder="SKU" value={editing.sku ?? ""} onChange={(e) => setEditing({ ...editing, sku: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Nom" value={editing.name ?? ""} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Catégorie" value={editing.category ?? ""} onChange={(e) => setEditing({ ...editing, category: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Marque" value={editing.brand ?? ""} onChange={(e) => setEditing({ ...editing, brand: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Code-barres" value={editing.barcode ?? ""} onChange={(e) => setEditing({ ...editing, barcode: e.target.value })} />
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!!editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />
+                Actif
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>Annuler</button>
+                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>Enregistrer</button>
+              </div>
+            </div>
+          )}
+        </CrudModal>
+      </div>
+    </AppShell>
+  );
+}

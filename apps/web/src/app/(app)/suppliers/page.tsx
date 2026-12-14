@@ -1,0 +1,120 @@
+"use client";
+import { useEffect, useState } from "react";
+import AppShell from "@/components/AppShell";
+import DataTable, { Column } from "@/components/DataTable";
+import CrudModal from "@/components/CrudModal";
+import { apiFetch } from "@/lib/api";
+
+type Supplier = {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  phone: string | null;
+  email: string | null;
+  payment_terms_days: number;
+  lead_time_days: number;
+  is_active: boolean;
+};
+
+type Page<T> = { items: T[]; total: number; page: number; size: number };
+
+export default function SuppliersPage() {
+  const [rows, setRows] = useState<Supplier[]>([]);
+  const [total, setTotal] = useState(0);
+  const [q, setQ] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Partial<Supplier> | null>(null);
+
+  async function load() {
+    const res = await apiFetch<Page<Supplier>>(`/api/v1/suppliers?q=${encodeURIComponent(q)}&size=50`);
+    setRows(res.items);
+    setTotal(res.total);
+  }
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [q]);
+
+  async function save() {
+    if (!editing) return;
+    const body = { ...editing };
+    delete (body as any).id;
+    if ((editing as any).id) {
+      await apiFetch(`/api/v1/suppliers/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
+    } else {
+      await apiFetch("/api/v1/suppliers", { method: "POST", body: JSON.stringify(body) });
+    }
+    setModalOpen(false);
+    await load();
+  }
+
+  async function remove(row: Supplier) {
+    if (!confirm(`Supprimer ${row.name} ?`)) return;
+    await apiFetch(`/api/v1/suppliers/${row.id}`, { method: "DELETE" });
+    await load();
+  }
+
+  const columns: Column<Supplier>[] = [
+    { key: "name", label: "Nom" },
+    { key: "contact_name", label: "Contact" },
+    { key: "phone", label: "Téléphone" },
+    { key: "email", label: "Email" },
+    { key: "payment_terms_days", label: "Délai paiement (j)" },
+    { key: "lead_time_days", label: "Délai livraison (j)" },
+    { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
+  ];
+
+  return (
+    <AppShell>
+      <div className="p-8 space-y-4">
+        <header className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">Fournisseurs</h1>
+            <p className="text-sm text-slate-500">{total} fournisseurs</p>
+          </div>
+          <button
+            className="bg-black text-white px-4 py-2 rounded"
+            onClick={() => { setEditing({ name: "", payment_terms_days: 30, lead_time_days: 7, is_active: true }); setModalOpen(true); }}
+          >
+            + Nouveau
+          </button>
+        </header>
+        <input
+          className="border p-2 rounded w-full max-w-sm"
+          placeholder="Rechercher…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <DataTable
+          columns={columns}
+          rows={rows}
+          onEdit={(r) => { setEditing(r); setModalOpen(true); }}
+          onDelete={remove}
+        />
+        <CrudModal open={modalOpen} title={(editing as any)?.id ? "Éditer fournisseur" : "Nouveau fournisseur"} onClose={() => setModalOpen(false)}>
+          {editing && (
+            <div className="space-y-2">
+              <input className="border p-2 rounded w-full" placeholder="Nom" value={editing.name ?? ""} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Contact" value={editing.contact_name ?? ""} onChange={(e) => setEditing({ ...editing, contact_name: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Téléphone" value={editing.phone ?? ""} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder="Email" value={editing.email ?? ""} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
+              <label className="block text-sm">
+                <span>Délai paiement (jours)</span>
+                <input className="border p-2 rounded w-full mt-1" type="number" value={editing.payment_terms_days ?? 30} onChange={(e) => setEditing({ ...editing, payment_terms_days: parseInt(e.target.value || "0", 10) })} />
+              </label>
+              <label className="block text-sm">
+                <span>Délai livraison (jours)</span>
+                <input className="border p-2 rounded w-full mt-1" type="number" value={editing.lead_time_days ?? 7} onChange={(e) => setEditing({ ...editing, lead_time_days: parseInt(e.target.value || "0", 10) })} />
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={!!editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />
+                Actif
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>Annuler</button>
+                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>Enregistrer</button>
+              </div>
+            </div>
+          )}
+        </CrudModal>
+      </div>
+    </AppShell>
+  );
+}

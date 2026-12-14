@@ -128,7 +128,7 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
                            sale_number=f"S-{uuid.uuid4().hex[:10]}", sold_at=when, status="completed")
             db.add(sale); db.flush()
             total = 0.0
-            for t, iid, bid, price, cost, *_ in picks:
+            for t, iid, bid, price, _cost, *_ in picks:
                 q = rnd.choice([1, 1, 1, 2, 2, 3])
                 db.add(PosSaleLine(sale_id=sale.id, item_type=t, item_id=iid, batch_id=bid, quantity=q,
                                    unit_price=price, tax_rate=0, line_total=price * q))

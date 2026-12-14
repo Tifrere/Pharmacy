@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: neurynex_db
+    environment:
+      POSTGRES_USER: neurynex
+      POSTGRES_PASSWORD: neurynex_dev
+      POSTGRES_DB: neurynex_pharmacy
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro   # crée aussi la base neurynex_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neurynex"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: neurynex_redis
+    ports: ["6379:6379"]
+
+  api:
+    build:
+      context: ../../apps/api
+    container_name: neurynex_api
+    env_file: ../../apps/api/.env
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    ports: ["8000:8000"]
+    volumes:
+      - ../../apps/api/app:/app/app
+      - ../../apps/api/alembic:/app/alembic
+      - ../../apps/api/scripts:/app/scripts
+      - ../../apps/api/tests:/app/tests
+    command: >
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  web:
+    build:
+      context: ../../apps/web
+    container_name: neurynex_web
+    env_file: ../../apps/web/.env.local
+    depends_on: [api]
+    ports: ["3000:3000"]
+    volumes:
+      - ../../apps/web/src:/app/src
+    # Sous WSL, le rechargement à chaud a besoin du polling
+    environment:
+      WATCHPACK_POLLING: "true"
+
+volumes:
+  pgdata:
