@@ -137,3 +137,37 @@ def test_medication_list_shows_suppliers(client, registered, registered_other):
     # Isolation : rien de visible depuis l'autre pharmacie
     _, _, h2 = registered_other
     assert client.get(f"/api/v1/medications/{para['id']}/suppliers", headers=h2).status_code == 404
+
+
+def test_default_supplier_on_medication_form(client, registered, registered_other):
+    _, _, h = registered
+    sup = client.post("/api/v1/suppliers", headers=h, json={"name": "Grossiste Delmas"}).json()
+    r = client.post("/api/v1/medications", headers=h, json={
+        "code": "SAL", "name": "Salbutamol", "default_supplier_id": sup["id"],
+    })
+    assert r.status_code == 201, r.text
+    med = r.json()
+    assert med["default_supplier_id"] == sup["id"]
+
+    [row] = client.get("/api/v1/medications", headers=h, params={"q": "Salbutamol"}).json()["items"]
+    assert row["suppliers"] == [] and row["default_supplier"] == {"id": sup["id"], "name": "Grossiste Delmas"}
+    # Le filtre par fournisseur trouve aussi les articles par leur fournisseur habituel
+    assert client.get("/api/v1/medications", headers=h, params={"supplier_id": sup["id"]}).json()["total"] == 1
+
+    # Modification puis retrait depuis le formulaire
+    sup2 = client.post("/api/v1/suppliers", headers=h, json={"name": "Distribution Nord"}).json()
+    r = client.patch(f"/api/v1/medications/{med['id']}", headers=h, json={"default_supplier_id": sup2["id"]})
+    assert r.status_code == 200 and r.json()["default_supplier_id"] == sup2["id"]
+    r = client.patch(f"/api/v1/medications/{med['id']}", headers=h, json={"default_supplier_id": None})
+    assert r.status_code == 200 and r.json()["default_supplier_id"] is None
+
+    # Produits : même champ
+    r = client.post("/api/v1/products", headers=h, json={"sku": "GEL", "name": "Gel", "default_supplier_id": sup["id"]})
+    assert r.status_code == 201, r.text
+    [p] = client.get("/api/v1/products", headers=h, params={"q": "Gel"}).json()["items"]
+    assert p["default_supplier"]["name"] == "Grossiste Delmas"
+
+    # Un fournisseur d'une autre pharmacie est refusé
+    _, _, h2 = registered_other
+    r = client.post("/api/v1/medications", headers=h2, json={"code": "X", "name": "X", "default_supplier_id": sup["id"]})
+    assert r.status_code == 422

@@ -15,6 +15,7 @@ class MedicationBase(BaseModel):
     requires_prescription: bool = False
     default_tax_rate: float = 0
     is_active: bool = True
+    default_supplier_id: uuid.UUID | None = None
 
 
 class MedicationCreate(MedicationBase):
@@ -33,6 +34,7 @@ class MedicationUpdate(BaseModel):
     requires_prescription: bool | None = None
     default_tax_rate: float | None = None
     is_active: bool | None = None
+    default_supplier_id: uuid.UUID | None = None
 
 
 class MedicationOut(MedicationBase):
@@ -46,5 +48,6 @@ class SupplierRef(BaseModel):
 
 
 class MedicationListOut(MedicationOut):
-    """Médicament + distributeurs déduits de ses lots."""
+    """Médicament + distributeurs déduits de ses lots + fournisseur habituel."""
     suppliers: list[SupplierRef] = []
+    default_supplier: SupplierRef | None = None

@@ -58,7 +58,7 @@ def list_products(
         count_stmt = count_stmt.where(Product.is_active == is_active)
 
     if supplier_id:
-        cond = traceability_service.supplied_by("product", Product.id, supplier_id)
+        cond = traceability_service.supplied_by("product", Product, supplier_id)
         base = base.where(cond)
         count_stmt = count_stmt.where(cond)
 
@@ -69,8 +69,15 @@ def list_products(
     items = db.scalars(base.order_by(order, Product.id).offset((page - 1) * size).limit(size)).all()
     pages = (total + size - 1) // size if size else 0
     sup = traceability_service.suppliers_for_items(db, "product", [i.id for i in items])
+    names = traceability_service.supplier_names(db, {i.default_supplier_id for i in items})
     out = [
-        ProductListOut.model_validate(i).model_copy(update={"suppliers": sup.get(i.id, [])})
+        ProductListOut.model_validate(i).model_copy(update={
+            "suppliers": sup.get(i.id, []),
+            "default_supplier": (
+                {"id": i.default_supplier_id, "name": names[i.default_supplier_id]}
+                if i.default_supplier_id in names else None
+            ),
+        })
         for i in items
     ]
     return Page[ProductListOut](items=out, total=total, page=page, size=size, pages=pages)
@@ -82,6 +89,7 @@ def create_product(
     db: Session = Depends(tenant_db),
     user: User = Depends(require_permission("products.write")),
 ):
+    traceability_service.check_supplier(db, payload.default_supplier_id)
     obj = Product(**payload.model_dump())
     db.add(obj)
     try:
@@ -115,6 +123,8 @@ def update_product(
     if not obj or obj.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Produit introuvable")
     changes = payload.model_dump(exclude_unset=True)
+    if "default_supplier_id" in changes:
+        traceability_service.check_supplier(db, changes["default_supplier_id"])
     for k, v in changes.items():
         setattr(obj, k, v)
     try:

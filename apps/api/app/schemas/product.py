@@ -13,6 +13,7 @@ class ProductBase(BaseModel):
     barcode: str | None = None
     default_tax_rate: float = 0
     is_active: bool = True
+    default_supplier_id: uuid.UUID | None = None
 
 
 class ProductCreate(ProductBase):
@@ -27,6 +28,7 @@ class ProductUpdate(BaseModel):
     barcode: str | None = None
     default_tax_rate: float | None = None
     is_active: bool | None = None
+    default_supplier_id: uuid.UUID | None = None
 
 
 class ProductOut(ProductBase):
@@ -37,3 +39,4 @@ class ProductOut(ProductBase):
 class ProductListOut(ProductOut):
     """Produit + distributeurs déduits de ses lots."""
     suppliers: list[SupplierRef] = []
+    default_supplier: SupplierRef | None = None

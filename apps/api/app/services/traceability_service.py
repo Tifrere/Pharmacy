@@ -9,7 +9,8 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 
-from sqlalchemy import exists, func, select
+from fastapi import HTTPException, status
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.batch import Batch
@@ -18,14 +19,33 @@ from app.models.stock import StockItem
 from app.models.supplier import Supplier
 
 
-def supplied_by(item_type: str, item_id_col, supplier_id: uuid.UUID):
-    """Condition SQL : l'article a au moins un lot venant de ce fournisseur."""
-    return exists().where(
-        Batch.item_type == item_type,
-        Batch.item_id == item_id_col,
-        Batch.supplier_id == supplier_id,
-        Batch.deleted_at.is_(None),
+def check_supplier(db: Session, supplier_id: uuid.UUID | None) -> None:
+    """Le fournisseur doit exister dans la pharmacie courante (la RLS masque les autres)."""
+    if supplier_id is None:
+        return
+    sup = db.get(Supplier, supplier_id)
+    if not sup or sup.deleted_at is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Fournisseur inconnu")
+
+
+def supplied_by(item_type: str, model, supplier_id: uuid.UUID):
+    """Condition SQL : l'article a un lot de ce fournisseur, ou l'a comme fournisseur habituel."""
+    return or_(
+        model.default_supplier_id == supplier_id,
+        exists().where(
+            Batch.item_type == item_type,
+            Batch.item_id == model.id,
+            Batch.supplier_id == supplier_id,
+            Batch.deleted_at.is_(None),
+        ),
     )
+
+
+def supplier_names(db: Session, ids: set) -> dict[uuid.UUID, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return dict(db.execute(select(Supplier.id, Supplier.name).where(Supplier.id.in_(ids))).all())
 
 
 def suppliers_for_items(db: Session, item_type: str, item_ids: list) -> dict[uuid.UUID, list[dict]]:

@@ -22,8 +22,13 @@ const fmtDate = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
 const fmtQty = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
-export function SupplierChips({ suppliers, onOpen }: { suppliers: SupplierRef[]; onOpen: () => void }) {
-  if (!suppliers.length) {
+export function SupplierChips({ suppliers, defaultSupplier, onOpen }: {
+  suppliers: SupplierRef[]; defaultSupplier?: SupplierRef | null; onOpen: () => void;
+}) {
+  // Pastilles pleines : fournisseurs réels (lots reçus). Pastille pointillée : fournisseur
+  // habituel saisi sur la fiche, affiché s'il ne figure pas déjà parmi les lots.
+  const extraDefault = defaultSupplier && !suppliers.some((s) => s.id === defaultSupplier.id) ? defaultSupplier : null;
+  if (!suppliers.length && !extraDefault) {
     return (
       <button onClick={onOpen} className="text-xs text-nx-mute hover:text-nx-cyan" title="Voir les lots">
         Non renseigné
@@ -40,6 +45,14 @@ export function SupplierChips({ suppliers, onOpen }: { suppliers: SupplierRef[];
         </span>
       ))}
       {more > 0 && <span className="text-xs text-nx-cyan">+{more}</span>}
+      {extraDefault && (
+        <span className="inline-flex items-center gap-1" title="Fournisseur habituel (fiche article)">
+          <span className="whitespace-nowrap rounded-full border border-dashed border-nx-mute/60 px-2 py-0.5 text-xs text-nx-ink">
+            {extraDefault.name}
+          </span>
+          <span className="text-[10px] uppercase tracking-wider text-nx-mute">habituel</span>
+        </span>
+      )}
     </button>
   );
 }
@@ -159,5 +172,26 @@ export function SupplierDrawer({ resource, item, onClose }: {
         </div>
       </aside>
     </div>
+  );
+}
+
+export function SupplierSelect({ suppliers, value, onChange }: {
+  suppliers: SupplierRef[]; value: string | null | undefined; onChange: (v: string | null) => void;
+}) {
+  return (
+    <label className="block text-sm">
+      <span className="text-slate-600">Fournisseur habituel</span>
+      <select
+        className="mt-1 w-full rounded border p-2"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value || null)}
+      >
+        <option value="">— Aucun —</option>
+        {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+      <span className="mt-1 block text-xs text-slate-500">
+        Le fournisseur réel de chaque boîte reste celui de son lot, enregistré à la réception de la commande.
+      </span>
+    </label>
   );
 }

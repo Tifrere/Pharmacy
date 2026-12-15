@@ -4,7 +4,7 @@ import AppShell from "@/components/AppShell";
 import DataTable, { Column } from "@/components/DataTable";
 import CrudModal from "@/components/CrudModal";
 import { apiFetch } from "@/lib/api";
-import { SupplierChips, SupplierDrawer, SupplierFilter, SupplierRef, useSuppliers } from "@/components/SupplierTrace";
+import { SupplierChips, SupplierDrawer, SupplierFilter, SupplierRef, SupplierSelect, useSuppliers } from "@/components/SupplierTrace";
 
 type Product = {
   id: string;
@@ -15,6 +15,8 @@ type Product = {
   barcode: string | null;
   is_active: boolean;
   suppliers?: SupplierRef[];
+  default_supplier_id?: string | null;
+  default_supplier?: SupplierRef | null;
 };
 
 type Page<T> = { items: T[]; total: number; page: number; size: number };
@@ -41,6 +43,7 @@ export default function ProductsPage() {
     const body = { ...editing };
     delete (body as any).id;
     delete (body as any).suppliers;
+    delete (body as any).default_supplier;
     if ((editing as any).id) {
       await apiFetch(`/api/v1/products/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
     } else {
@@ -62,7 +65,7 @@ export default function ProductsPage() {
     { key: "category", label: "Catégorie" },
     { key: "brand", label: "Marque" },
     { key: "barcode", label: "Code-barres" },
-    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} onOpen={() => setTraced(r)} /> },
+    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} defaultSupplier={r.default_supplier} onOpen={() => setTraced(r)} /> },
     { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
   ];
 
@@ -105,6 +108,7 @@ export default function ProductsPage() {
               <input className="border p-2 rounded w-full" placeholder="Catégorie" value={editing.category ?? ""} onChange={(e) => setEditing({ ...editing, category: e.target.value })} />
               <input className="border p-2 rounded w-full" placeholder="Marque" value={editing.brand ?? ""} onChange={(e) => setEditing({ ...editing, brand: e.target.value })} />
               <input className="border p-2 rounded w-full" placeholder="Code-barres" value={editing.barcode ?? ""} onChange={(e) => setEditing({ ...editing, barcode: e.target.value })} />
+              <SupplierSelect suppliers={suppliers} value={editing.default_supplier_id} onChange={(v) => setEditing({ ...editing, default_supplier_id: v })} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={!!editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />
                 Actif

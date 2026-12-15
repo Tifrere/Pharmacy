@@ -15,17 +15,9 @@ from app.models.supplier import Supplier
 from app.models.user import User
 from app.schemas.batch import BatchCreate, BatchListOut, BatchOut, BatchUpdate
 from app.schemas.pagination import Page
+from app.services import traceability_service
 
 router = APIRouter(prefix="/batches", tags=["batches"])
-
-
-def _check_supplier(db: Session, supplier_id: uuid.UUID | None) -> None:
-    """Le fournisseur doit exister dans la pharmacie courante (la RLS masque les autres)."""
-    if supplier_id is None:
-        return
-    sup = db.get(Supplier, supplier_id)
-    if not sup or sup.deleted_at is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Fournisseur inconnu")
 
 
 SORTABLE = {
@@ -125,7 +117,7 @@ def create_batch(
     payload: BatchCreate, db: Session = Depends(tenant_db),
     user: User = Depends(require_permission("batches.write")),
 ):
-    _check_supplier(db, payload.supplier_id)
+    traceability_service.check_supplier(db, payload.supplier_id)
     obj = Batch(**payload.model_dump())
     db.add(obj); db.flush()
     log_action(db, user, "batches.create", "batch", str(obj.id), payload.model_dump())
@@ -148,7 +140,7 @@ def update_batch(
             # Traçabilité : le distributeur d'un lot reçu sur commande ne se modifie pas
             raise HTTPException(status.HTTP_409_CONFLICT,
                                 "Lot reçu sur commande : le fournisseur ne peut pas être modifié")
-        _check_supplier(db, changes["supplier_id"])
+        traceability_service.check_supplier(db, changes["supplier_id"])
     for k, v in changes.items():
         setattr(obj, k, v)
     log_action(db, user, "batches.update", "batch", str(obj.id), changes)

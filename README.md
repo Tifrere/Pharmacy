@@ -42,6 +42,13 @@ docker compose exec api python -m scripts.seed_demo                 # 2 pharmaci
 docker compose exec api python -m app.services.seed_dashboard_demo demo   # 30 jours de ventes pour le tableau de bord
 ```
 
+Pour **repartir de zéro** avec les données de démonstration à jour (efface toutes les pharmacies de la base, dev uniquement) :
+
+```bash
+docker compose exec api alembic upgrade head
+docker compose exec api python -m scripts.reset_demo --yes
+```
+
 ### 4. Ouvrir
 
 - Interface : http://localhost:3000
@@ -74,7 +81,7 @@ docker compose down -v                # arrêter ET effacer la base
 ## Ce qui fonctionne
 
 - **Socle (phase 0)** : multi-pharmacies isolées par RLS PostgreSQL, comptes, rôles et permissions, JWT, audit, invitations.
-- **Référentiels (phase 1)** : médicaments, produits, patients, clients, fournisseurs ; recherche sans accents, suppression logique, import CSV, export Excel/PDF.
+- **Référentiels (phase 1)** : médicaments, produits (avec fournisseur habituel et fournisseurs déduits des lots), patients, clients, fournisseurs ; recherche sans accents, suppression logique, import CSV, export Excel/PDF.
 - **Stocks et logistique (phase 2)** : entrepôts, zones, emplacements, lots avec péremption, mouvements, inventaires, transferts, réservations, bons de commande, réception.
 - **Vente et délivrance (phase 3)** : ordonnances (validation par un pharmacien), délivrance FEFO, caisse (POS) avec annulation, registre des médicaments réglementés (inaltérable), contrôles allergies et interactions, pharmacovigilance, listes de prix avec dates de validité et promotions.
 - **Tableau de bord** : ventes du jour, valeur du stock, marge brute, ruptures, péremptions, alertes, graphiques ; FR/Kreyòl ; HTG/USD au taux du jour.

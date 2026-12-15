@@ -7,7 +7,7 @@ import ImportButton from "@/components/ImportButton";
 import ExportButton from "@/components/ExportButton";
 import Pagination from "@/components/Pagination";
 import { useList } from "@/hooks/useList";
-import { SupplierChips, SupplierDrawer, SupplierFilter, SupplierRef, useSuppliers } from "@/components/SupplierTrace";
+import { SupplierChips, SupplierDrawer, SupplierFilter, SupplierRef, SupplierSelect, useSuppliers } from "@/components/SupplierTrace";
 import { apiFetch } from "@/lib/api";
 
 type Medication = {
@@ -16,11 +16,14 @@ type Medication = {
   barcode: string | null; is_controlled: boolean;
   requires_prescription: boolean; default_tax_rate: number; is_active: boolean;
   suppliers?: SupplierRef[];
+  default_supplier_id?: string | null;
+  default_supplier?: SupplierRef | null;
 };
 
 const empty: Partial<Medication> = {
   code: "", name: "", dci: "", form: "", strength: "", atc_code: "", barcode: "",
   is_controlled: false, requires_prescription: false, default_tax_rate: 0, is_active: true,
+  default_supplier_id: null,
 };
 
 export default function MedicationsPage() {
@@ -38,6 +41,7 @@ export default function MedicationsPage() {
     const body = { ...editing };
     delete (body as any).id;
     delete (body as any).suppliers;
+    delete (body as any).default_supplier;
     try {
       if ((editing as any).id) {
         await apiFetch(`/api/v1/medications/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -64,7 +68,7 @@ export default function MedicationsPage() {
     { key: "form", label: "Forme" },
     { key: "strength", label: "Dosage" },
     { key: "atc_code", label: "ATC", sortable: true },
-    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} onOpen={() => setTraced(r)} /> },
+    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} defaultSupplier={r.default_supplier} onOpen={() => setTraced(r)} /> },
     { key: "is_controlled", label: "Réglementé", render: (r) => (r.is_controlled ? "✅" : "—") },
     { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
   ];
@@ -137,6 +141,7 @@ export default function MedicationsPage() {
               <Field label="Dosage" value={editing.strength ?? ""} onChange={(v) => setEditing({ ...editing, strength: v })} />
               <Field label="ATC" value={editing.atc_code ?? ""} onChange={(v) => setEditing({ ...editing, atc_code: v })} />
               <Field label="Code-barres" value={editing.barcode ?? ""} onChange={(v) => setEditing({ ...editing, barcode: v })} />
+              <SupplierSelect suppliers={suppliers} value={editing.default_supplier_id} onChange={(v) => setEditing({ ...editing, default_supplier_id: v })} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={!!editing.is_controlled} onChange={(e) => setEditing({ ...editing, is_controlled: e.target.checked })} />
                 Médicament réglementé

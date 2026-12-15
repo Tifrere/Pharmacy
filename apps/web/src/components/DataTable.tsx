@@ -21,7 +21,7 @@ export default function DataTable<T extends { id: string }>({
   onSort?: (key: string) => void;
 }) {
   return (
-    <div className="bg-white border rounded overflow-hidden">
+    <div className="bg-white border rounded overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-slate-600">
           <tr>
@@ -55,7 +55,7 @@ export default function DataTable<T extends { id: string }>({
                 </td>
               ))}
               {(onEdit || onDelete) && (
-                <td className="px-3 py-2 text-right space-x-2">
+                <td className="px-3 py-2 text-right space-x-2 whitespace-nowrap">
                   {onEdit && <button className="text-blue-600 hover:underline" onClick={() => onEdit(row)}>Éditer</button>}
                   {onDelete && <button className="text-red-600 hover:underline" onClick={() => onDelete(row)}>Suppr.</button>}
                 </td>

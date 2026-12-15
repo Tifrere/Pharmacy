@@ -28,3 +28,7 @@ class Medication(Base, TimestampMixin, SoftDeleteMixin):
     requires_prescription: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     default_tax_rate: Mapped[float] = mapped_column(Numeric(5, 2), default=0, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Fournisseur habituel (saisi sur la fiche). Le fournisseur réel d'une boîte reste celui de son lot.
+    default_supplier_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True, index=True
+    )

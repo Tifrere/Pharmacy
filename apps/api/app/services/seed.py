@@ -76,29 +76,36 @@ def seed_demo(db: Session, tenant_slug: str = "demo") -> dict:
     db.add(admin)
     db.flush()
 
-    for code, name, dci, form, strength, atc, controlled, rx in DEMO_MEDICATIONS:
+    suppliers = []
+    for name, contact, phone, email, pay, lead in DEMO_SUPPLIERS:
+        sp = Supplier(
+            tenant_id=tenant.id, name=name, contact_name=contact, phone=phone,
+            email=email, payment_terms_days=pay, lead_time_days=lead, is_active=True,
+        )
+        db.add(sp)
+        suppliers.append(sp)
+    db.flush()
+
+    # Fournisseur habituel de chaque article (réparti entre les fournisseurs de démo)
+    for i, (code, name, dci, form, strength, atc, controlled, rx) in enumerate(DEMO_MEDICATIONS):
         db.add(Medication(
             tenant_id=tenant.id, code=code, name=name, dci=dci, form=form,
             strength=strength, atc_code=atc, is_controlled=controlled,
             requires_prescription=rx, default_tax_rate=5, is_active=True,
+            default_supplier_id=suppliers[i % len(suppliers)].id,
         ))
 
-    for sku, name, cat, brand in DEMO_PRODUCTS:
+    for i, (sku, name, cat, brand) in enumerate(DEMO_PRODUCTS):
         db.add(Product(
             tenant_id=tenant.id, sku=sku, name=name, category=cat,
             brand=brand, default_tax_rate=10, is_active=True,
+            default_supplier_id=suppliers[i % len(suppliers)].id,
         ))
 
     for first, last, dob, gender, phone, email in DEMO_PATIENTS:
         db.add(Patient(
             tenant_id=tenant.id, first_name=first, last_name=last, dob=dob,
             gender=gender, phone=phone, email=email, consent_flags={},
-        ))
-
-    for name, contact, phone, email, pay, lead in DEMO_SUPPLIERS:
-        db.add(Supplier(
-            tenant_id=tenant.id, name=name, contact_name=contact, phone=phone,
-            email=email, payment_terms_days=pay, lead_time_days=lead, is_active=True,
         ))
 
     for name, typ, phone, email in DEMO_CUSTOMERS:
