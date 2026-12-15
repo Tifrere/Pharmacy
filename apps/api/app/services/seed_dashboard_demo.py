@@ -25,7 +25,7 @@ from app.models.medication import Medication
 from app.models.patient import Patient
 from app.models.pos import PosPayment, PosSale, PosSaleLine
 from app.models.prescription import Prescription
-from app.models.procurement import PurchaseOrder
+from app.models.procurement import GoodsReceipt, GoodsReceiptLine, PurchaseOrder, PurchaseOrderLine
 from app.models.product import Product
 from app.models.stock import StockItem
 from app.models.supplier import Supplier
@@ -85,13 +85,39 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
         db.add(p); db.flush()
         catalog.append(["product", p.id, None, price, cost, per_day, False])
 
+    # Distributeurs fictifs : chaque lot reçu sur commande garde son fournisseur (traçabilité)
+    suppliers = []
+    for name in ("Grossiste Delmas (démo)", "Distribution Nord (démo)", "Import Santé Caraïbes (démo)"):
+        sp = Supplier(tenant_id=tenant_id, name=name)
+        db.add(sp); db.flush()
+        suppliers.append(sp)
+    receipts = {}
+    for k, sp in enumerate(suppliers):
+        po = PurchaseOrder(tenant_id=tenant_id, supplier_id=sp.id, order_number=f"BC-09{k + 1}",
+                           status="received", order_date=today - timedelta(days=40 + k * 9))
+        db.add(po); db.flush()
+        gr = GoodsReceipt(tenant_id=tenant_id, purchase_order_id=po.id, warehouse_id=depot[0].id,
+                          received_at=today - timedelta(days=33 + k * 9))
+        db.add(gr); db.flush()
+        receipts[sp.id] = (po, gr)
+
     for i, item in enumerate(catalog):
         t, iid, _, price, cost, per_day, _ = item
         expiry = today + timedelta(days=rnd.choice([12, 25, 45, 120, 300, 540]) if i % 3 == 0 else rnd.randint(150, 700))
+        # 1 lot sur 5 saisi à la main, sans fournisseur (à renseigner depuis l'écran Lots)
+        sp = None if i % 5 == 4 else suppliers[i % len(suppliers)]
         b = Batch(tenant_id=tenant_id, item_type=t, item_id=iid, lot_number=f"L{rnd.randint(10000, 99999)}",
-                  expiry_date=expiry, unit_cost=cost)
+                  expiry_date=expiry, unit_cost=cost, supplier_id=sp.id if sp else None)
         db.add(b); db.flush()
         item[2] = b.id
+        if sp:
+            po, gr = receipts[sp.id]
+            qty = per_day * 60
+            pol = PurchaseOrderLine(purchase_order_id=po.id, item_type=t, item_id=iid,
+                                    quantity_ordered=qty, quantity_received=qty, unit_cost=cost)
+            db.add(pol); db.flush()
+            db.add(GoodsReceiptLine(receipt_id=gr.id, purchase_order_line_id=pol.id, item_type=t, item_id=iid,
+                                    batch_id=b.id, quantity_received=qty, unit_cost=cost))
         on_hand = per_day * rnd.randint(2, 25)
         reorder = per_day * 7
         db.add(StockItem(tenant_id=tenant_id, warehouse_id=officine[0].id, location_id=officine[1].id,
@@ -162,8 +188,7 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
     for status in ("received", "received", "validated", "partially_dispensed", "received"):
         db.add(Prescription(tenant_id=tenant_id, patient_id=patient.id, issued_date=today, status=status))
 
-    sup = Supplier(tenant_id=tenant_id, name="Distributeur pharmaceutique (démo)")
-    db.add(sup); db.flush()
+    sup = suppliers[0]
     for n, status in enumerate(("draft", "sent", "sent", "partial", "received")):
         db.add(PurchaseOrder(tenant_id=tenant_id, supplier_id=sup.id, order_number=f"BC-{1001 + n}",
                              status=status, order_date=today - timedelta(days=n * 3)))

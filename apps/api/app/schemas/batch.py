@@ -16,6 +16,7 @@ class BatchCreate(BaseModel):
 
 class BatchUpdate(BaseModel):
     expiry_date: date | None = None
+    supplier_id: uuid.UUID | None = None
     manufacture_date: date | None = None
     unit_cost: float | None = None
     status: str | None = None
@@ -32,3 +33,11 @@ class BatchOut(BaseModel):
     supplier_id: uuid.UUID | None
     unit_cost: float | None
     status: str
+
+
+class BatchListOut(BatchOut):
+    """Lot enrichi pour la traçabilité : article, distributeur et commande d'origine."""
+    item_name: str | None = None
+    supplier_name: str | None = None
+    purchase_order_number: str | None = None
+    received_at: date | None = None
