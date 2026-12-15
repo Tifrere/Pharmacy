@@ -59,7 +59,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="flex min-h-screen bg-nx-bg">
+    <div className="nx-app flex min-h-screen bg-nx-bg text-nx-ink">
       <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-nx-line bg-nx-bg p-4 text-nx-ink">
         <div className="mb-5">
           <div className="text-lg font-bold tracking-tight">

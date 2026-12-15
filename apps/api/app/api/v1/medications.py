@@ -9,8 +9,15 @@ from app.core.audit import log_action
 from app.core.deps import require_permission, tenant_db
 from app.models.medication import Medication
 from app.models.user import User
-from app.schemas.medication import MedicationCreate, MedicationOut, MedicationUpdate
+from app.schemas.medication import (
+    MedicationCreate,
+    MedicationListOut,
+    MedicationOut,
+    MedicationUpdate,
+)
 from app.schemas.pagination import Page, SortDir
+from app.schemas.traceability import ItemSupplierGroup
+from app.services import traceability_service
 from app.services.search import or_search
 
 router = APIRouter(prefix="/medications", tags=["medications"])
@@ -24,7 +31,7 @@ SORTABLE = {
 }
 
 
-@router.get("", response_model=Page[MedicationOut])
+@router.get("", response_model=Page[MedicationListOut])
 def list_medications(
     db: Session = Depends(tenant_db),
     _: User = Depends(require_permission("medications.read")),
@@ -36,6 +43,7 @@ def list_medications(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
     include_deleted: bool = False,
+    supplier_id: uuid.UUID | None = Query(None, description="Articles ayant au moins un lot de ce fournisseur"),
 ):
     base = select(Medication)
     count_stmt = select(func.count()).select_from(Medication)
@@ -55,13 +63,23 @@ def list_medications(
         base = base.where(Medication.is_controlled == is_controlled)
         count_stmt = count_stmt.where(Medication.is_controlled == is_controlled)
 
+    if supplier_id:
+        cond = traceability_service.supplied_by("medication", Medication.id, supplier_id)
+        base = base.where(cond)
+        count_stmt = count_stmt.where(cond)
+
     total = db.scalar(count_stmt) or 0
     col = SORTABLE[sort]
     order = col.asc() if dir == SortDir.asc else col.desc()
 
     items = db.scalars(base.order_by(order, Medication.id).offset((page - 1) * size).limit(size)).all()
     pages = (total + size - 1) // size if size else 0
-    return Page[MedicationOut](items=items, total=total, page=page, size=size, pages=pages)
+    sup = traceability_service.suppliers_for_items(db, "medication", [i.id for i in items])
+    out = [
+        MedicationListOut.model_validate(i).model_copy(update={"suppliers": sup.get(i.id, [])})
+        for i in items
+    ]
+    return Page[MedicationListOut](items=out, total=total, page=page, size=size, pages=pages)
 
 
 @router.post("", response_model=MedicationOut, status_code=201)
@@ -125,3 +143,16 @@ def delete_medication(
     obj.deleted_at = func.now()
     log_action(db, user, "medications.delete", "medication", str(obj.id), {})
     return None
+
+
+@router.get("/{medication_id}/suppliers", response_model=list[ItemSupplierGroup])
+def medication_suppliers(
+    medication_id: uuid.UUID,
+    db: Session = Depends(tenant_db),
+    _: User = Depends(require_permission("batches.read")),
+):
+    """Distributeurs de l'article et détail de ses lots par fournisseur (traçabilité)."""
+    obj = db.get(Medication, medication_id)
+    if not obj or obj.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Article introuvable")
+    return traceability_service.supplier_breakdown(db, "medication", medication_id)

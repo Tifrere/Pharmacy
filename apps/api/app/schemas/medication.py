@@ -38,3 +38,13 @@ class MedicationUpdate(BaseModel):
 class MedicationOut(MedicationBase):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+
+
+class SupplierRef(BaseModel):
+    id: uuid.UUID
+    name: str
+
+
+class MedicationListOut(MedicationOut):
+    """Médicament + distributeurs déduits de ses lots."""
+    suppliers: list[SupplierRef] = []

@@ -4,7 +4,9 @@ import { apiFetch } from "@/lib/api";
 
 type Page<T> = { items: T[]; total: number; page: number; size: number; pages: number };
 
-export function useList<T>(resource: string, initialSort = "name") {
+export function useList<T>(resource: string, initialSort = "name", filters: Record<string, string> = {}) {
+  // Filtres supplémentaires (ex. supplier_id) ; les valeurs vides sont ignorées
+  const filterKey = JSON.stringify(Object.entries(filters).filter(([, v]) => v !== ""));
   const [items, setItems] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(0);
@@ -23,6 +25,7 @@ export function useList<T>(resource: string, initialSort = "name") {
       const params = new URLSearchParams({
         q, sort, dir, page: String(page), size: String(size),
       });
+      for (const [k, v] of JSON.parse(filterKey) as [string, string][]) params.set(k, v);
       const res = await apiFetch<Page<T>>(`/api/v1/${resource}?${params.toString()}`);
       setItems(res.items);
       setTotal(res.total);
@@ -32,10 +35,10 @@ export function useList<T>(resource: string, initialSort = "name") {
     } finally {
       setLoading(false);
     }
-  }, [resource, q, sort, dir, page, size]);
+  }, [resource, q, sort, dir, page, size, filterKey]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(1); }, [q, sort, dir, size]);
+  useEffect(() => { setPage(1); }, [q, sort, dir, size, filterKey]);
 
   function toggleSort(col: string) {
     if (sort === col) setDir(dir === "asc" ? "desc" : "asc");

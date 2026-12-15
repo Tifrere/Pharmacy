@@ -7,6 +7,7 @@ import ImportButton from "@/components/ImportButton";
 import ExportButton from "@/components/ExportButton";
 import Pagination from "@/components/Pagination";
 import { useList } from "@/hooks/useList";
+import { SupplierChips, SupplierDrawer, SupplierFilter, SupplierRef, useSuppliers } from "@/components/SupplierTrace";
 import { apiFetch } from "@/lib/api";
 
 type Medication = {
@@ -14,6 +15,7 @@ type Medication = {
   form: string | null; strength: string | null; atc_code: string | null;
   barcode: string | null; is_controlled: boolean;
   requires_prescription: boolean; default_tax_rate: number; is_active: boolean;
+  suppliers?: SupplierRef[];
 };
 
 const empty: Partial<Medication> = {
@@ -22,7 +24,10 @@ const empty: Partial<Medication> = {
 };
 
 export default function MedicationsPage() {
-  const list = useList<Medication>("medications", "name");
+  const [supplierId, setSupplierId] = useState("");
+  const list = useList<Medication>("medications", "name", { supplier_id: supplierId });
+  const suppliers = useSuppliers();
+  const [traced, setTraced] = useState<Medication | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Medication> | null>(null);
   const [saveErr, setSaveErr] = useState<string | null>(null);
@@ -32,6 +37,7 @@ export default function MedicationsPage() {
     setSaveErr(null);
     const body = { ...editing };
     delete (body as any).id;
+    delete (body as any).suppliers;
     try {
       if ((editing as any).id) {
         await apiFetch(`/api/v1/medications/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
@@ -58,6 +64,7 @@ export default function MedicationsPage() {
     { key: "form", label: "Forme" },
     { key: "strength", label: "Dosage" },
     { key: "atc_code", label: "ATC", sortable: true },
+    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} onOpen={() => setTraced(r)} /> },
     { key: "is_controlled", label: "Réglementé", render: (r) => (r.is_controlled ? "✅" : "—") },
     { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
   ];
@@ -68,7 +75,7 @@ export default function MedicationsPage() {
         <header className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-2xl font-bold">Médicaments</h1>
-            <p className="text-sm text-slate-500">{list.total} références</p>
+            <p className="text-sm text-slate-500">{list.total} références{supplierId && " pour ce fournisseur"}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <ImportButton entity="medications" onDone={list.reload} />
@@ -82,12 +89,15 @@ export default function MedicationsPage() {
           </div>
         </header>
 
-        <input
-          className="border p-2 rounded w-full max-w-sm"
-          placeholder="Rechercher nom, DCI, code, ATC…"
-          value={list.q}
-          onChange={(e) => list.setQ(e.target.value)}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            className="border p-2 rounded w-full max-w-sm"
+            placeholder="Rechercher nom, DCI, code, ATC…"
+            value={list.q}
+            onChange={(e) => list.setQ(e.target.value)}
+          />
+          <SupplierFilter suppliers={suppliers} value={supplierId} onChange={setSupplierId} />
+        </div>
 
         {list.error && <p className="text-red-600 text-sm">{list.error}</p>}
 
@@ -110,6 +120,8 @@ export default function MedicationsPage() {
           onPage={list.setPage}
           onSize={list.setSize}
         />
+
+        <SupplierDrawer resource="medications" item={traced} onClose={() => setTraced(null)} />
 
         <CrudModal
           open={modalOpen}

@@ -4,3 +4,49 @@
 
 html, body { height: 100%; }
 body { background: #f8fafc; color: #0f172a; }
+
+/* ------------------------------------------------------------------
+   Thème sombre de l'espace pharmacie (.nx-app, posé par AppShell).
+   Les premiers écrans (référentiels, stocks, rapports) utilisent des
+   classes claires (bg-white, text-slate-*, bg-black…) : on les remappe
+   ici sur les jetons nx-* pour garder un contraste lisible partout.
+   ------------------------------------------------------------------ */
+@layer base {
+  .nx-app { color-scheme: dark; }
+  .nx-app *, .nx-app ::before, .nx-app ::after { border-color: #1b2a3d; }
+}
+
+.nx-app input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.nx-app select,
+.nx-app textarea {
+  background-color: #0a111c;
+  color: #e8f4ff;
+}
+.nx-app input::placeholder, .nx-app textarea::placeholder { color: #8aa0b8; }
+.nx-app input:focus, .nx-app select:focus, .nx-app textarea:focus {
+  outline: none; border-color: #22e4ff; box-shadow: 0 0 0 1px #22e4ff33, 0 0 18px -6px #22e4ff66;
+}
+
+.nx-app .bg-white { background-color: #0a111c; }
+.nx-app .bg-slate-50, .nx-app .bg-slate-100 { background-color: #0f1928; }
+.nx-app .hover\:bg-slate-50:hover { background-color: #0f1928; }
+.nx-app .text-slate-400, .nx-app .text-slate-500 { color: #8aa0b8; }
+.nx-app .text-slate-600, .nx-app .text-slate-700 { color: #b6c6d8; }
+.nx-app .hover\:text-slate-700:hover { color: #e8f4ff; }
+.nx-app .text-red-600, .nx-app .text-red-700 { color: #ff6b8f; }
+.nx-app .text-blue-600, .nx-app .text-blue-700 { color: #22e4ff; }
+.nx-app .text-green-600, .nx-app .text-green-700 { color: #3dffa8; }
+.nx-app .text-amber-800 { color: #ffb547; }
+.nx-app .bg-red-50, .nx-app .bg-red-100 { background-color: rgba(255, 61, 113, 0.12); }
+.nx-app .bg-green-100 { background-color: rgba(61, 255, 168, 0.12); }
+.nx-app .bg-blue-100 { background-color: rgba(34, 228, 255, 0.12); }
+.nx-app .bg-amber-50 { background-color: rgba(255, 181, 71, 0.1); }
+.nx-app .border-red-200 { border-color: rgba(255, 61, 113, 0.4); }
+.nx-app .border-amber-300 { border-color: rgba(255, 181, 71, 0.5); }
+
+/* Boutons principaux (bg-black text-white) → accent cyan */
+.nx-app .bg-black { background-color: #22e4ff; color: #04070d; font-weight: 600; }
+.nx-app .bg-black:hover { box-shadow: 0 0 0 1px #22e4ff55, 0 0 22px -6px #22e4ffaa; }
+/* Boutons secondaires bordés (Importer, Export…) : texte clair et survol visible */
+.nx-app button.border:not(.bg-black), .nx-app label.border { color: #e8f4ff; border-color: #2a3f58; }
+.nx-app button.border:not(.bg-black):hover:not(:disabled) { border-color: #22e4ff; color: #22e4ff; }

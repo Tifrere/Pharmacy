@@ -10,7 +10,9 @@ from app.core.deps import require_permission, tenant_db
 from app.models.product import Product
 from app.models.user import User
 from app.schemas.pagination import Page, SortDir
-from app.schemas.product import ProductCreate, ProductOut, ProductUpdate
+from app.schemas.product import ProductCreate, ProductListOut, ProductOut, ProductUpdate
+from app.schemas.traceability import ItemSupplierGroup
+from app.services import traceability_service
 from app.services.search import or_search
 
 router = APIRouter(prefix="/products", tags=["products"])
@@ -23,7 +25,7 @@ SORTABLE = {
 }
 
 
-@router.get("", response_model=Page[ProductOut])
+@router.get("", response_model=Page[ProductListOut])
 def list_products(
     db: Session = Depends(tenant_db),
     _: User = Depends(require_permission("products.read")),
@@ -35,6 +37,7 @@ def list_products(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
     include_deleted: bool = False,
+    supplier_id: uuid.UUID | None = Query(None, description="Articles ayant au moins un lot de ce fournisseur"),
 ):
     base = select(Product)
     count_stmt = select(func.count()).select_from(Product)
@@ -54,13 +57,23 @@ def list_products(
         base = base.where(Product.is_active == is_active)
         count_stmt = count_stmt.where(Product.is_active == is_active)
 
+    if supplier_id:
+        cond = traceability_service.supplied_by("product", Product.id, supplier_id)
+        base = base.where(cond)
+        count_stmt = count_stmt.where(cond)
+
     total = db.scalar(count_stmt) or 0
     col = SORTABLE[sort]
     order = col.asc() if dir == SortDir.asc else col.desc()
 
     items = db.scalars(base.order_by(order, Product.id).offset((page - 1) * size).limit(size)).all()
     pages = (total + size - 1) // size if size else 0
-    return Page[ProductOut](items=items, total=total, page=page, size=size, pages=pages)
+    sup = traceability_service.suppliers_for_items(db, "product", [i.id for i in items])
+    out = [
+        ProductListOut.model_validate(i).model_copy(update={"suppliers": sup.get(i.id, [])})
+        for i in items
+    ]
+    return Page[ProductListOut](items=out, total=total, page=page, size=size, pages=pages)
 
 
 @router.post("", response_model=ProductOut, status_code=201)
@@ -124,3 +137,16 @@ def delete_product(
     obj.deleted_at = func.now()
     log_action(db, user, "products.delete", "product", str(obj.id), {})
     return None
+
+
+@router.get("/{product_id}/suppliers", response_model=list[ItemSupplierGroup])
+def product_suppliers(
+    product_id: uuid.UUID,
+    db: Session = Depends(tenant_db),
+    _: User = Depends(require_permission("batches.read")),
+):
+    """Distributeurs de l'article et détail de ses lots par fournisseur (traçabilité)."""
+    obj = db.get(Product, product_id)
+    if not obj or obj.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Article introuvable")
+    return traceability_service.supplier_breakdown(db, "product", product_id)

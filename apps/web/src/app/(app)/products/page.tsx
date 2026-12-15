@@ -4,6 +4,7 @@ import AppShell from "@/components/AppShell";
 import DataTable, { Column } from "@/components/DataTable";
 import CrudModal from "@/components/CrudModal";
 import { apiFetch } from "@/lib/api";
+import { SupplierChips, SupplierDrawer, SupplierFilter, SupplierRef, useSuppliers } from "@/components/SupplierTrace";
 
 type Product = {
   id: string;
@@ -13,6 +14,7 @@ type Product = {
   brand: string | null;
   barcode: string | null;
   is_active: boolean;
+  suppliers?: SupplierRef[];
 };
 
 type Page<T> = { items: T[]; total: number; page: number; size: number };
@@ -23,18 +25,22 @@ export default function ProductsPage() {
   const [q, setQ] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Product> | null>(null);
+  const [supplierId, setSupplierId] = useState("");
+  const suppliers = useSuppliers();
+  const [traced, setTraced] = useState<Product | null>(null);
 
   async function load() {
-    const res = await apiFetch<Page<Product>>(`/api/v1/products?q=${encodeURIComponent(q)}&size=50`);
+    const res = await apiFetch<Page<Product>>(`/api/v1/products?q=${encodeURIComponent(q)}&size=50${supplierId ? `&supplier_id=${supplierId}` : ""}`);
     setRows(res.items);
     setTotal(res.total);
   }
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [q]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [q, supplierId]);
 
   async function save() {
     if (!editing) return;
     const body = { ...editing };
     delete (body as any).id;
+    delete (body as any).suppliers;
     if ((editing as any).id) {
       await apiFetch(`/api/v1/products/${(editing as any).id}`, { method: "PATCH", body: JSON.stringify(body) });
     } else {
@@ -56,6 +62,7 @@ export default function ProductsPage() {
     { key: "category", label: "Catégorie" },
     { key: "brand", label: "Marque" },
     { key: "barcode", label: "Code-barres" },
+    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} onOpen={() => setTraced(r)} /> },
     { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
   ];
 
@@ -74,12 +81,16 @@ export default function ProductsPage() {
             + Nouveau
           </button>
         </header>
-        <input
-          className="border p-2 rounded w-full max-w-sm"
-          placeholder="Rechercher…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            className="border p-2 rounded w-full max-w-sm"
+            placeholder="Rechercher…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <SupplierFilter suppliers={suppliers} value={supplierId} onChange={setSupplierId} />
+        </div>
+        <SupplierDrawer resource="products" item={traced} onClose={() => setTraced(null)} />
         <DataTable
           columns={columns}
           rows={rows}

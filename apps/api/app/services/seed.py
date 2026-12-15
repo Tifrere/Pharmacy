@@ -201,13 +201,19 @@ def seed_stock_demo(db: Session, tenant_slug: str = "demo") -> dict:
         if not p.barcode:
             p.barcode = f"PRD-{200000 + i}"
 
+    # Fournisseurs du seed : posés sur les lots (traçabilité) ; le 3e lot reste « saisi à la main »
+    sups = db.query(Supplier).filter(Supplier.tenant_id == tenant.id).order_by(Supplier.name).all()
+
+    def _sup(i: int):
+        return sups[i % len(sups)].id if sups and i != 2 else None
+
     # Stock initial + reorder_level (pour générer des ruptures réalistes)
     for i, m in enumerate(meds):
         batch = Batch(
             tenant_id=tenant.id, item_type="medication", item_id=m.id,
             lot_number=f"LOT-{2024}-{i+1:03d}",
             expiry_date=date.today() + timedelta(days=180 + 30 * i),
-            unit_cost=5.0 + i, status="active",
+            unit_cost=5.0 + i, status="active", supplier_id=_sup(i),
         )
         db.add(batch); db.flush()
         qty = 100
@@ -231,7 +237,7 @@ def seed_stock_demo(db: Session, tenant_slug: str = "demo") -> dict:
             tenant_id=tenant.id, item_type="product", item_id=p.id,
             lot_number=f"LOT-P-{i+1:03d}",
             expiry_date=date.today() + timedelta(days=365),
-            unit_cost=2.5, status="active",
+            unit_cost=2.5, status="active", supplier_id=_sup(i),
         )
         db.add(batch); db.flush()
         stock_service.apply_movement(

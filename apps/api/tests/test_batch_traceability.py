@@ -94,3 +94,46 @@ def test_lot_shows_supplier_and_filters(client, registered, registered_other):
         "expiry_date": (date.today() + timedelta(days=100)).isoformat(), "supplier_id": sup_a["id"],
     })
     assert r.status_code == 422
+
+
+def test_medication_list_shows_suppliers(client, registered, registered_other):
+    _, tokens, h = registered
+    para = client.post("/api/v1/medications", headers=h, json={"code": "P1", "name": "Paracétamol"}).json()
+    ibu = client.post("/api/v1/medications", headers=h, json={"code": "I1", "name": "Ibuprofène"}).json()
+    client.post("/api/v1/medications", headers=h, json={"code": "Z1", "name": "Zinc"})
+    sup_a = client.post("/api/v1/suppliers", headers=h, json={"name": "Grossiste Delmas"}).json()
+    sup_b = client.post("/api/v1/suppliers", headers=h, json={"name": "Distribution Nord"}).json()
+    wh = client.post("/api/v1/warehouses", headers=h, json={"code": "W", "name": "W"}).json()
+    z = client.post(f"/api/v1/warehouses/{wh['id']}/zones", headers=h,
+                    json={"code": "Z", "name": "Z", "warehouse_id": wh["id"]}).json()
+    loc = client.post(f"/api/v1/warehouses/zones/{z['id']}/locations", headers=h,
+                      json={"code": "A", "name": "A", "zone_id": z["id"]}).json()
+    po = _receive(client, h, tokens, med=para, sup=sup_a, wh=wh, loc=loc, lot="PA-1")
+    _receive(client, h, tokens, med=para, sup=sup_b, wh=wh, loc=loc, lot="PA-2")
+    _receive(client, h, tokens, med=ibu, sup=sup_b, wh=wh, loc=loc, lot="IB-1")
+    client.post("/api/v1/batches", headers=h, json={
+        "item_type": "medication", "item_id": para["id"], "lot_number": "PA-MAN",
+        "expiry_date": (date.today() + timedelta(days=90)).isoformat(),
+    })
+
+    items = {m["name"]: m for m in client.get("/api/v1/medications", headers=h).json()["items"]}
+    assert [s["name"] for s in items["Paracétamol"]["suppliers"]] == ["Distribution Nord", "Grossiste Delmas"]
+    assert [s["name"] for s in items["Ibuprofène"]["suppliers"]] == ["Distribution Nord"]
+    assert items["Zinc"]["suppliers"] == []
+
+    only_a = client.get("/api/v1/medications", headers=h, params={"supplier_id": sup_a["id"]}).json()
+    assert only_a["total"] == 1 and only_a["items"][0]["name"] == "Paracétamol"
+
+    r = client.get(f"/api/v1/medications/{para['id']}/suppliers", headers=h)
+    assert r.status_code == 200, r.text
+    groups = r.json()
+    assert [g["supplier_name"] for g in groups] == ["Distribution Nord", "Grossiste Delmas", None]
+    delmas = groups[1]
+    assert delmas["lots_count"] == 1 and delmas["quantity_on_hand"] == 10.0
+    assert delmas["lots"][0]["lot_number"] == "PA-1"
+    assert delmas["lots"][0]["purchase_order_number"] == po["order_number"]
+    assert groups[2]["lots"][0]["lot_number"] == "PA-MAN"
+
+    # Isolation : rien de visible depuis l'autre pharmacie
+    _, _, h2 = registered_other
+    assert client.get(f"/api/v1/medications/{para['id']}/suppliers", headers=h2).status_code == 404

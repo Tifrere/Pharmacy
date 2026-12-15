@@ -2,6 +2,8 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.medication import SupplierRef
+
 
 class ProductBase(BaseModel):
     sku: str = Field(min_length=1, max_length=64)
@@ -30,3 +32,8 @@ class ProductUpdate(BaseModel):
 class ProductOut(ProductBase):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+
+
+class ProductListOut(ProductOut):
+    """Produit + distributeurs déduits de ses lots."""
+    suppliers: list[SupplierRef] = []
