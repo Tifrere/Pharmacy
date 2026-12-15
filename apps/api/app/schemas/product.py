@@ -40,3 +40,5 @@ class ProductListOut(ProductOut):
     """Produit + distributeurs déduits de ses lots."""
     suppliers: list[SupplierRef] = []
     default_supplier: SupplierRef | None = None
+    price: float | None = None          # prix public appliqué aujourd'hui (HTG, hors taxes)
+    promo_price: float | None = None    # prix après promotion en cours

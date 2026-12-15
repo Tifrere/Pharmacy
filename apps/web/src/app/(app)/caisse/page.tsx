@@ -225,7 +225,7 @@ function Till({ session, rate, onChanged, onClosed }: {
       return;
     }
     if (item.unit_price <= 0) {
-      setMsg({ tone: "warn", text: `${item.name} n'a pas de prix public : ajoutez-le à une liste de prix.` });
+      setMsg({ tone: "warn", text: `${item.name} n'a pas de prix public : ajoutez-le dans Caisse & finance → Prix & promotions.` });
       return;
     }
     setCart((c) => {

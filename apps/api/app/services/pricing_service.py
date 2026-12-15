@@ -84,3 +84,71 @@ def apply_discount(unit_price: float, qty: float, promo: Promotion | None) -> fl
     if promo.discount_type == "amount":
         return min(base, float(promo.discount_value) * qty)
     return 0.0
+
+
+# ------------------------------------------------------------ lectures groupées (listes, écran Prix)
+
+def current_prices(db: Session, item_type: str, ids) -> dict:
+    """Prix applicable aujourd'hui pour plusieurs articles : {item_id: {price, tax_rate, list_id, list_name}}.
+
+    Même règle que resolve_price : liste active, valide aujourd'hui, la plus récente l'emporte.
+    """
+    ids = list(ids)
+    if not ids:
+        return {}
+    today = local_today()
+    rows = db.execute(
+        select(PriceListItem.item_id, PriceListItem.price, PriceListItem.tax_rate, PriceList.id, PriceList.name)
+        .join(PriceList, PriceList.id == PriceListItem.price_list_id)
+        .where(PriceList.is_active == True,  # noqa: E712
+               PriceList.deleted_at.is_(None), *_valid_on(PriceList, today),
+               PriceListItem.item_type == item_type, PriceListItem.item_id.in_(ids))
+        .order_by(PriceList.created_at.desc(), PriceListItem.updated_at.desc())
+    ).all()
+    out: dict = {}
+    for item_id, price, tax, pl_id, pl_name in rows:
+        out.setdefault(item_id, {"price": float(price), "tax_rate": float(tax),
+                                 "list_id": pl_id, "list_name": pl_name})
+    return out
+
+
+def current_promotions(db: Session, item_type: str, ids) -> dict:
+    ids = list(ids)
+    if not ids:
+        return {}
+    today = local_today()
+    rows = db.scalars(
+        select(Promotion).where(
+            Promotion.is_active == True,  # noqa: E712
+            Promotion.deleted_at.is_(None), Promotion.item_type == item_type,
+            Promotion.item_id.in_(ids), *_valid_on(Promotion, today),
+        ).order_by(Promotion.created_at.desc())
+    ).all()
+    out: dict = {}
+    for p in rows:
+        out.setdefault(p.item_id, p)
+    return out
+
+
+def last_costs(db: Session, item_type: str, ids) -> dict:
+    """Dernier coût d'achat connu (lot le plus récent ayant un coût)."""
+    from app.models.batch import Batch
+
+    ids = list(ids)
+    if not ids:
+        return {}
+    rows = db.execute(
+        select(Batch.item_id, Batch.unit_cost)
+        .where(Batch.item_type == item_type, Batch.item_id.in_(ids), Batch.unit_cost.is_not(None))
+        .order_by(Batch.created_at.desc())
+    ).all()
+    out: dict = {}
+    for item_id, cost in rows:
+        out.setdefault(item_id, float(cost))
+    return out
+
+
+def promo_price(price: float, promo: Promotion | None) -> float | None:
+    if not promo:
+        return None
+    return round(price - apply_discount(price, 1, promo), 2)

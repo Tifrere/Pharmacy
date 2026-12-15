@@ -46,3 +46,31 @@ class PromotionOut(BaseModel):
     discount_type: str
     discount_value: float
     is_active: bool
+
+
+class PriceListUpdate(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=120)
+    valid_from: date | None = None
+    valid_to: date | None = None
+    is_active: bool | None = None
+
+
+class PriceListDetail(BaseModel):
+    id: uuid.UUID
+    name: str
+    valid_from: date | None
+    valid_to: date | None
+    is_active: bool
+    item_count: int
+    is_valid_today: bool
+
+
+class CoefficientIn(BaseModel):
+    coefficient: float = Field(gt=1, le=10)
+    item_type: str | None = Field(None, pattern="^(medication|product)$")
+    only_missing: bool = True
+    rounding: float = Field(5, ge=0, le=1000)
+
+
+class PromotionUpdate(BaseModel):
+    is_active: bool

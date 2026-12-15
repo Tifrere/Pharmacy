@@ -17,7 +17,7 @@ from app.schemas.medication import (
 )
 from app.schemas.pagination import Page, SortDir
 from app.schemas.traceability import ItemSupplierGroup
-from app.services import compliance_service, traceability_service
+from app.services import compliance_service, pricing_service, traceability_service
 from app.services.search import or_search
 
 router = APIRouter(prefix="/medications", tags=["medications"])
@@ -75,10 +75,15 @@ def list_medications(
     items = db.scalars(base.order_by(order, Medication.id).offset((page - 1) * size).limit(size)).all()
     pages = (total + size - 1) // size if size else 0
     sup = traceability_service.suppliers_for_items(db, "medication", [i.id for i in items])
+    prices = pricing_service.current_prices(db, "medication", [i.id for i in items])
+    promos = pricing_service.current_promotions(db, "medication", [i.id for i in items])
     names = traceability_service.supplier_names(db, {i.default_supplier_id for i in items})
     out = [
         MedicationListOut.model_validate(i).model_copy(update={
             "suppliers": sup.get(i.id, []),
+            "price": prices[i.id]["price"] if i.id in prices else None,
+            "promo_price": (pricing_service.promo_price(prices[i.id]["price"], promos.get(i.id))
+                            if i.id in prices else None),
             "default_supplier": (
                 {"id": i.default_supplier_id, "name": names[i.default_supplier_id]}
                 if i.default_supplier_id in names else None

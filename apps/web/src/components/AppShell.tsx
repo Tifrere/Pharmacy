@@ -39,6 +39,7 @@ const NAV: { section: string; items: Item[] }[] = [
   ] },
   { section: "Caisse & finance", items: [
     { label: "Caisse", href: "/caisse" },
+    { label: "Prix & promotions", href: "/prix" },
     { label: "Finance", href: "/finance" },
   ] },
   { section: "À venir", items: [

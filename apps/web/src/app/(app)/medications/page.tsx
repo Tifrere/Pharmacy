@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import AppShell from "@/components/AppShell";
+import PriceCell from "@/components/PriceCell";
 import DataTable, { Column } from "@/components/DataTable";
 import CrudModal from "@/components/CrudModal";
 import ImportButton from "@/components/ImportButton";
@@ -18,6 +19,7 @@ type Medication = {
   suppliers?: SupplierRef[];
   default_supplier_id?: string | null;
   default_supplier?: SupplierRef | null;
+  price?: number | null; promo_price?: number | null;
 };
 
 const empty: Partial<Medication> = {
@@ -68,6 +70,7 @@ export default function MedicationsPage() {
     { key: "form", label: "Forme" },
     { key: "strength", label: "Dosage" },
     { key: "atc_code", label: "ATC", sortable: true },
+    { key: "price", label: "Prix public", render: (r) => <PriceCell price={r.price} promo={r.promo_price} /> },
     { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} defaultSupplier={r.default_supplier} onOpen={() => setTraced(r)} /> },
     { key: "is_controlled", label: "Réglementé", render: (r) => (r.is_controlled ? "✅" : "—") },
     { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },

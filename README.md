@@ -85,6 +85,7 @@ docker compose down -v                # arrêter ET effacer la base
 - **Stocks et logistique (phase 2)** : entrepôts, zones, emplacements, lots avec péremption, mouvements, inventaires, transferts, réservations, bons de commande, réception.
 - **Vente et délivrance (phase 3)** : ordonnances (validation par un pharmacien), délivrance FEFO, caisse (POS) avec annulation, registre des médicaments réglementés (inaltérable), contrôles allergies et interactions, pharmacovigilance, listes de prix avec dates de validité et promotions.
 - **Caisse & Finance** : ouverture de caisse avec fonds, vente au comptoir (scan, panier, espèces avec monnaie à rendre, MonCash/NatCash, carte), entrées/sorties d'espèces, clôture avec comptage et écart justifié ; finance avec CA, coût des ventes, marge brute, dépenses par catégorie, résultat net, sessions de caisse, HTG/USD. Les médicaments réglementés ou sur ordonnance ne passent pas par la caisse : ils sont délivrés depuis Ordonnances.
+- **Prix & promotions** : listes de prix avec période de validité et activation, saisie du prix public (HT, HTG) et de la TCA article par article, marge sur le dernier coût d'achat, filtre « sans prix », coefficient sur coût pour remplir les prix manquants, promotions (pourcentage ou montant) ; prix public et prix promotionnel affichés dans les listes Médicaments et Autres produits.
 - **Conformité** : liste des substances réglementées (liste de départ DPM/MT à confirmer avec la liste officielle, verrouillée : aucun déclassement possible ; ajouts locaux avec motif, journal inaltérable), marquage automatique des médicaments concernés (ordonnance exigée, registre tenu), entrées de stock et réceptions inscrites au registre, soldes registre / stock avec régularisation signée par un témoin, export CSV du registre pour l'inspection, score de conformité et contrôles (écarts, médicaments non marqués, sorties sans ordonnance, lots périmés, inventaire, ordonnances en attente, pharmacovigilance, caisses non clôturées). Compte témoin de démo : `pharmacien.demo@example.com` / `demo12345`.
 - **Tableau de bord** : ventes du jour, valeur du stock, marge brute, ruptures, péremptions, alertes, graphiques ; FR/Kreyòl ; HTG/USD au taux du jour.
 
@@ -101,7 +102,7 @@ L'IA n'autorise jamais seule une délivrance de médicament réglementé, ne mod
 
 ## Reste à faire
 
-- Écran de gestion des listes de prix et promotions (API prête), ticket de caisse imprimable, mode hors ligne de la caisse, formulaires de saisie des autres pages de la phase 3.
+- Ticket de caisse imprimable, mode hors ligne de la caisse, formulaires de saisie des autres pages de la phase 3.
 - Modules suivants : WhatsApp AI, Pharmacy AI, commandes en ligne, BI.
 - Conformité : confronter la liste de départ à la liste officielle DPM/MT ; les ajustements d'inventaire ne passent pas encore par le registre (ils apparaissent comme écarts à régulariser).
 - Traductions en Kreyòl à faire relire par l'équipe pilote.

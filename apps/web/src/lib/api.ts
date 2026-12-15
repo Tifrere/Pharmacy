@@ -42,6 +42,7 @@ export async function apiFetch<T = any>(path: string, opts: Opts = {}): Promise<
         : detail ?? `HTTP ${res.status}`;
     throw new ApiError(msg, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 

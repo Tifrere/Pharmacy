@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
+import PriceCell from "@/components/PriceCell";
 import DataTable, { Column } from "@/components/DataTable";
 import CrudModal from "@/components/CrudModal";
 import { apiFetch } from "@/lib/api";
@@ -17,6 +18,7 @@ type Product = {
   suppliers?: SupplierRef[];
   default_supplier_id?: string | null;
   default_supplier?: SupplierRef | null;
+  price?: number | null; promo_price?: number | null;
 };
 
 type Page<T> = { items: T[]; total: number; page: number; size: number };
@@ -65,6 +67,7 @@ export default function ProductsPage() {
     { key: "category", label: "Catégorie" },
     { key: "brand", label: "Marque" },
     { key: "barcode", label: "Code-barres" },
+    { key: "price", label: "Prix public", render: (r) => <PriceCell price={r.price} promo={r.promo_price} /> },
     { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} defaultSupplier={r.default_supplier} onOpen={() => setTraced(r)} /> },
     { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
   ];
