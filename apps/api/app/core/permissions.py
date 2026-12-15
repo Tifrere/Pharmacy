@@ -31,6 +31,9 @@ Permission = Literal[
     "cash.read", "cash.write", "finance.read", "finance.write",
     # Conformité
     "compliance.read", "compliance.write",
+    # WhatsApp AI (approve : valider les demandes des clients) et Pharmacy AI
+    "whatsapp.read", "whatsapp.write", "whatsapp.approve",
+    "ai.read", "ai.write",
     # Tableau de bord
     "exchange_rates.write",
 ]
@@ -45,6 +48,7 @@ _BASE_READ = {
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {
         "compliance.read", "compliance.write",
+        "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
         "cash.read", "cash.write", "finance.read", "finance.write",
         "medications.read", "medications.write",
         "products.read", "products.write",
@@ -73,6 +77,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     },
     "pharmacist": {
         "compliance.read", "compliance.write",
+        "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
         "cash.read", "cash.write", "finance.read",
         "medications.read", "medications.write",
         "products.read", "products.write",
@@ -119,7 +124,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "pricing.read",
     },
     "cashier": {
-        "cash.read", "cash.write", "warehouses.read",
+        "cash.read", "cash.write", "warehouses.read", "whatsapp.read", "whatsapp.write",
         "medications.read", "products.read",
         "patients.read", "patients.write",
         "customers.read", "customers.write",
@@ -135,7 +140,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "pharmacovigilance.read", "pharmacovigilance.write",
     },
     "auditor": {
-        "compliance.read",
+        "compliance.read", "whatsapp.read", "ai.read",
         "cash.read", "finance.read",
         "medications.read", "products.read",
         "patients.read", "customers.read", "suppliers.read",

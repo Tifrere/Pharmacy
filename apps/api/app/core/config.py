@@ -23,5 +23,17 @@ class Settings(BaseSettings):
     # Taux utilisé tant qu'aucun taux du jour n'a été saisi (1 USD = N HTG)
     DEFAULT_HTG_PER_USD: float = 131.0
 
+    # IA (WhatsApp AI, Pharmacy AI). Sans clé : moteur de démonstration à règles, sans appel externe.
+    ANTHROPIC_API_KEY: str | None = None
+    AI_MODEL: str = "claude-opus-5-5"
+    AI_EFFORT: str = "low"            # conversations courtes : low suffit ; monter à medium si besoin
+
+    # WhatsApp Business. Meta Cloud API : jeton d'accès, secret de l'app (signature des webhooks),
+    # jeton de vérification choisi lors de l'abonnement au webhook.
+    WHATSAPP_VERIFY_TOKEN: str | None = None
+    WHATSAPP_APP_SECRET: str | None = None
+    WHATSAPP_ACCESS_TOKEN: str | None = None
+    WHATSAPP_GRAPH_URL: str = "https://graph.facebook.com/v23.0"
+
 
 settings = Settings()

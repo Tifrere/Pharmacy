@@ -87,6 +87,7 @@ docker compose down -v                # arrêter ET effacer la base
 - **Caisse & Finance** : ouverture de caisse avec fonds, vente au comptoir (scan, panier, espèces avec monnaie à rendre, MonCash/NatCash, carte), entrées/sorties d'espèces, clôture avec comptage et écart justifié ; finance avec CA, coût des ventes, marge brute, dépenses par catégorie, résultat net, sessions de caisse, HTG/USD. Les médicaments réglementés ou sur ordonnance ne passent pas par la caisse : ils sont délivrés depuis Ordonnances.
 - **Prix & promotions** : listes de prix avec période de validité et activation, saisie du prix public (HT, HTG) et de la TCA article par article, marge sur le dernier coût d'achat, filtre « sans prix », coefficient sur coût pour remplir les prix manquants, promotions (pourcentage ou montant) ; prix public et prix promotionnel affichés dans les listes Médicaments et Autres produits.
 - **Conformité** : liste des substances réglementées (liste de départ DPM/MT à confirmer avec la liste officielle, verrouillée : aucun déclassement possible ; ajouts locaux avec motif, journal inaltérable), marquage automatique des médicaments concernés (ordonnance exigée, registre tenu), entrées de stock et réceptions inscrites au registre, soldes registre / stock avec régularisation signée par un témoin, export CSV du registre pour l'inspection, score de conformité et contrôles (écarts, médicaments non marqués, sorties sans ordonnance, lots périmés, inventaire, ordonnances en attente, pharmacovigilance, caisses non clôturées). Compte témoin de démo : `pharmacien.demo@example.com` / `demo12345`.
+- **WhatsApp AI** : boîte de réception partagée (conversations, réponses de l'équipe, reprise en main), assistant qui renseigne disponibilité, prix TTC et horaires et enregistre réservations, renouvellements et rappels à valider par l'équipe ; mode « brouillons à valider » ; garde-fous codés (urgence → consignes + pharmacien, conseil médical / posologie / substitution / ordonnance → pharmacien) ; webhook Meta WhatsApp Cloud API signé ; simulateur. Assistant Claude (`ANTHROPIC_API_KEY`, modèle `AI_MODEL`) ou, sans clé, moteur de démonstration à règles. Voir `docs/WHATSAPP.md`.
 - **Tableau de bord** : ventes du jour, valeur du stock, marge brute, ruptures, péremptions, alertes, graphiques ; FR/Kreyòl ; HTG/USD au taux du jour.
 
 L'IA n'autorise jamais seule une délivrance de médicament réglementé, ne modifie pas une ordonnance et ne recommande aucune substitution sans validation professionnelle.
@@ -103,7 +104,7 @@ L'IA n'autorise jamais seule une délivrance de médicament réglementé, ne mod
 ## Reste à faire
 
 - Ticket de caisse imprimable, mode hors ligne de la caisse, formulaires de saisie des autres pages de la phase 3.
-- Modules suivants : WhatsApp AI, Pharmacy AI, commandes en ligne, BI.
+- Modules suivants : Pharmacy AI, commandes en ligne, BI. WhatsApp : branchement Twilio si choisi, messages modèles (hors fenêtre de 24 h).
 - Conformité : confronter la liste de départ à la liste officielle DPM/MT ; les ajustements d'inventaire ne passent pas encore par le registre (ils apparaissent comme écarts à régulariser).
 - Traductions en Kreyòl à faire relire par l'équipe pilote.
 - Mode production (images Docker optimisées, secrets réels : changer `JWT_SECRET`).

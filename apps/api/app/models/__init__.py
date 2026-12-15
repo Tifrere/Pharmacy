@@ -26,6 +26,12 @@ from app.models.transfer import Transfer, TransferLine
 from app.models.user import User
 from app.models.user_invitation import UserInvitation
 from app.models.warehouse import Warehouse, WarehouseLocation, WarehouseZone
+from app.models.whatsapp import (
+    WhatsappChannel,
+    WhatsappConversation,
+    WhatsappMessage,
+    WhatsappRequest,
+)
 
 __all__ = [
     "Base", "Tenant", "User", "UserInvitation", "AuditLog",
@@ -39,4 +45,5 @@ __all__ = [
     "DrugInteraction", "Allergy", "SafetyCheck", "PriceList", "PriceListItem", "Promotion",
     "AdverseEvent", "ExchangeRate", "CashSession", "CashMovement", "Expense",
     "ControlledSubstance", "ControlledSubstanceEvent",
+    "WhatsappChannel", "WhatsappConversation", "WhatsappMessage", "WhatsappRequest",
 ]

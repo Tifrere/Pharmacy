@@ -31,6 +31,7 @@ from app.api.v1 import (
     transfers,
     users,
     warehouses,
+    whatsapp,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -64,3 +65,4 @@ api_router.include_router(reports.router)
 api_router.include_router(cash.router)
 api_router.include_router(finance.router)
 api_router.include_router(compliance.router)
+api_router.include_router(whatsapp.router)

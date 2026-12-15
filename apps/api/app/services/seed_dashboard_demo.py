@@ -32,6 +32,7 @@ from app.models.stock import StockItem
 from app.models.supplier import Supplier
 from app.models.user import User
 from app.models.warehouse import Warehouse, WarehouseLocation, WarehouseZone
+from app.models.whatsapp import WhatsappChannel
 from app.services.dashboard_service import _day_start, local_now
 
 # (code, nom, dosage, réglementé, prix de vente HTG, coût HTG, ventes/jour moyennes)
@@ -64,6 +65,9 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
 
     db.add(ExchangeRate(tenant_id=tenant_id, rate_date=today, htg_per_usd=131.5, source="BRH"))
 
+    db.add(WhatsappChannel(tenant_id=tenant_id, provider="demo", ai_mode="auto", is_active=True, pharmacy_info=(
+        "Officine centrale, rue Grégoire, Pétion-Ville. Ouvert du lundi au samedi de 8 h à 20 h, "
+        "le dimanche de 9 h à 13 h. Livraison à Pétion-Ville et Delmas (250 HTG).")))
     # Deuxième utilisateur : pharmacien, témoin possible des régularisations du registre (Conformité)
     db.add(User(tenant_id=tenant_id, email="pharmacien.demo@example.com", password_hash=hash_password("demo12345"),
                 full_name="Pharmacienne Démo", roles=["pharmacist"]))
