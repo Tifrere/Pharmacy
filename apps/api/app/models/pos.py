@@ -49,6 +49,7 @@ class PosSale(Base, TimestampMixin, SoftDeleteMixin):
     status: Mapped[str] = mapped_column(String(16), default="completed", nullable=False)
     offline_created: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sync_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    cash_session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
 
     lines = relationship("PosSaleLine", back_populates="sale", cascade="all, delete-orphan")
     payments = relationship("PosPayment", back_populates="sale", cascade="all, delete-orphan")

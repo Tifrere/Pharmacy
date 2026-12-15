@@ -27,6 +27,8 @@ Permission = Literal[
     "safety.read", "safety.write",
     "pricing.read", "pricing.write",
     "pharmacovigilance.read", "pharmacovigilance.write",
+    # Caisse & Finance
+    "cash.read", "cash.write", "finance.read", "finance.write",
     # Tableau de bord
     "exchange_rates.write",
 ]
@@ -40,6 +42,7 @@ _BASE_READ = {
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {
+        "cash.read", "cash.write", "finance.read", "finance.write",
         "medications.read", "medications.write",
         "products.read", "products.write",
         "patients.read", "patients.write",
@@ -66,6 +69,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "exchange_rates.write",
     },
     "pharmacist": {
+        "cash.read", "cash.write", "finance.read",
         "medications.read", "medications.write",
         "products.read", "products.write",
         "patients.read", "patients.write",
@@ -111,6 +115,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "pricing.read",
     },
     "cashier": {
+        "cash.read", "cash.write", "warehouses.read",
         "medications.read", "products.read",
         "patients.read", "patients.write",
         "customers.read", "customers.write",
@@ -126,6 +131,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "pharmacovigilance.read", "pharmacovigilance.write",
     },
     "auditor": {
+        "cash.read", "finance.read",
         "medications.read", "products.read",
         "patients.read", "customers.read", "suppliers.read",
         "exports.run", "dashboard.read",

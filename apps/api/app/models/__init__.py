@@ -5,6 +5,7 @@ from app.models.controlled import ControlledRegister
 from app.models.customer import Customer
 from app.models.dispensing import Dispensing, DispensingLine
 from app.models.exchange_rate import ExchangeRate
+from app.models.finance import CashMovement, CashSession, Expense
 from app.models.inventory import PhysicalInventory, PhysicalInventoryLine
 from app.models.medication import Medication
 from app.models.patient import Patient
@@ -35,5 +36,5 @@ __all__ = [
     "Prescription", "PrescriptionLine", "Dispensing", "DispensingLine",
     "CashRegister", "PosSale", "PosSaleLine", "PosPayment", "ControlledRegister",
     "DrugInteraction", "Allergy", "SafetyCheck", "PriceList", "PriceListItem", "Promotion",
-    "AdverseEvent", "ExchangeRate",
+    "AdverseEvent", "ExchangeRate", "CashSession", "CashMovement", "Expense",
 ]

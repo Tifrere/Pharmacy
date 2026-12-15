@@ -84,6 +84,7 @@ docker compose down -v                # arrêter ET effacer la base
 - **Référentiels (phase 1)** : médicaments, produits (avec fournisseur habituel et fournisseurs déduits des lots), patients, clients, fournisseurs ; recherche sans accents, suppression logique, import CSV, export Excel/PDF.
 - **Stocks et logistique (phase 2)** : entrepôts, zones, emplacements, lots avec péremption, mouvements, inventaires, transferts, réservations, bons de commande, réception.
 - **Vente et délivrance (phase 3)** : ordonnances (validation par un pharmacien), délivrance FEFO, caisse (POS) avec annulation, registre des médicaments réglementés (inaltérable), contrôles allergies et interactions, pharmacovigilance, listes de prix avec dates de validité et promotions.
+- **Caisse & Finance** : ouverture de caisse avec fonds, vente au comptoir (scan, panier, espèces avec monnaie à rendre, MonCash/NatCash, carte), entrées/sorties d'espèces, clôture avec comptage et écart justifié ; finance avec CA, coût des ventes, marge brute, dépenses par catégorie, résultat net, sessions de caisse, HTG/USD. Les médicaments réglementés ou sur ordonnance ne passent pas par la caisse : ils sont délivrés depuis Ordonnances.
 - **Tableau de bord** : ventes du jour, valeur du stock, marge brute, ruptures, péremptions, alertes, graphiques ; FR/Kreyòl ; HTG/USD au taux du jour.
 
 L'IA n'autorise jamais seule une délivrance de médicament réglementé, ne modifie pas une ordonnance et ne recommande aucune substitution sans validation professionnelle.
@@ -99,7 +100,7 @@ L'IA n'autorise jamais seule une délivrance de médicament réglementé, ne mod
 
 ## Reste à faire
 
-- Écran de caisse complet (saisie au scanner, encaissement) et formulaires de saisie des pages de la phase 3 (actuellement en lecture).
-- Modules suivants : finance, WhatsApp AI, commandes en ligne, Pharmacy AI, BI, conformité.
+- Écran de gestion des listes de prix et promotions (API prête), ticket de caisse imprimable, mode hors ligne de la caisse, formulaires de saisie des autres pages de la phase 3.
+- Modules suivants : WhatsApp AI, Pharmacy AI, conformité, commandes en ligne, BI.
 - Traductions en Kreyòl à faire relire par l'équipe pilote.
 - Mode production (images Docker optimisées, secrets réels : changer `JWT_SECRET`).

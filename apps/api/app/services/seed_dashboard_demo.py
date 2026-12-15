@@ -14,7 +14,7 @@ import sys
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from app.models.batch import Batch
@@ -84,6 +84,24 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
         p = Product(tenant_id=tenant_id, sku=sku, name=name)
         db.add(p); db.flush()
         catalog.append(["product", p.id, None, price, cost, per_day, False])
+
+    # Liste de prix publique : sans prix, un article ne peut pas être vendu en caisse
+    from app.models.pricing import PriceList, PriceListItem
+    pl = PriceList(tenant_id=tenant_id, name="Prix public", is_active=True)
+    db.add(pl); db.flush()
+    for t, iid, _, price, cost, *_ in catalog:
+        db.add(PriceListItem(price_list_id=pl.id, item_type=t, item_id=iid, price=price,
+                             margin_pct=round((price - cost) / price * 100, 2) if price else 0))
+    # Articles du jeu de départ (MED-000x…) : prix public à environ 1,6 × leur coût
+    for model, t in ((Medication, "medication"), (Product, "product")):
+        seen = {c[1] for c in catalog}
+        for it in db.scalars(select(model).where(model.tenant_id == tenant_id)).all():
+            if it.id in seen:
+                continue
+            cost = db.scalar(select(Batch.unit_cost).where(Batch.item_id == it.id).limit(1)) or 40
+            db.add(PriceListItem(price_list_id=pl.id, item_type=t, item_id=it.id,
+                                 price=round(float(cost) * 1.6 + 20, -1), margin_pct=0))
+    db.flush()
 
     # Distributeurs fictifs : chaque lot reçu sur commande garde son fournisseur (traçabilité)
     suppliers = []
@@ -188,10 +206,73 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
     for status in ("received", "received", "validated", "partially_dispensed", "received"):
         db.add(Prescription(tenant_id=tenant_id, patient_id=patient.id, issued_date=today, status=status))
 
+    _seed_cash_and_expenses(db, tenant_id, officine[0].id, today, now, days, rnd)
+
     sup = suppliers[0]
     for n, status in enumerate(("draft", "sent", "sent", "partial", "received")):
         db.add(PurchaseOrder(tenant_id=tenant_id, supplier_id=sup.id, order_number=f"BC-{1001 + n}",
                              status=status, order_date=today - timedelta(days=n * 3)))
+    db.flush()
+
+
+def _seed_cash_and_expenses(db: Session, tenant_id, warehouse_id, today, now, days: int, rnd) -> None:
+    """Sessions de caisse des 14 derniers jours (celle du jour reste ouverte) et dépenses courantes."""
+    from app.models.finance import CashMovement, CashSession, Expense
+    from app.models.pos import CashRegister
+    from app.models.user import User
+    from app.services import cash_service
+    cashier_id = db.scalar(select(User.id).where(User.tenant_id == tenant_id).limit(1))
+    reg = CashRegister(tenant_id=tenant_id, name="Caisse principale")
+    db.add(reg); db.flush()
+    for back in range(13, -1, -1):
+        d = today - timedelta(days=back)
+        start = _day_start(d)
+        sess = CashSession(tenant_id=tenant_id, register_id=reg.id, warehouse_id=warehouse_id, status="open",
+                           opening_float=3000, opened_at=start + timedelta(hours=7, minutes=45),
+                           opened_by=cashier_id, closed_by=cashier_id if back else None)
+        db.add(sess); db.flush()
+        db.execute(
+            update(PosSale)
+            .where(PosSale.warehouse_id == warehouse_id, PosSale.sold_at >= start,
+                   PosSale.sold_at < start + timedelta(days=1))
+            .values(cash_session_id=sess.id)
+        )
+        if back == 0:
+            reg.is_open = True; reg.opened_at = sess.opened_at; reg.opening_amount = 3000
+            continue
+        expected = cash_service.summary(db, sess)["expected_cash"]
+        if expected > 20000:
+            deposit = round(expected * 0.6, -3)
+            db.add(CashMovement(tenant_id=tenant_id, session_id=sess.id, direction="out", amount=deposit,
+                                reason="Dépôt à la banque"))
+            db.flush()
+            expected -= deposit
+        diff = rnd.choices([0, 0, 0, 0, -50, -100, 25], k=1)[0]
+        sess.status = "closed"
+        sess.closed_at = start + timedelta(hours=20, minutes=15)
+        sess.expected_cash = expected
+        sess.counted_cash = expected + diff
+        sess.difference = diff
+        sess.notes = None if diff == 0 else ("Monnaie rendue en trop" if diff < 0 else "Pièces retrouvées")
+        db.flush()  # clôture écrite avant d'ouvrir la session suivante (une seule ouverte par caisse)
+    db.flush()
+
+    monthly = [("loyer", "Loyer du local", 45000), ("salaires", "Salaires du personnel", 120000),
+               ("electricite", "Facture EDH", 8500), ("telecom", "Internet et téléphone", 2500)]
+    for back in range(days - 1, -1, -1):
+        d = today - timedelta(days=back)
+        if d.day == 1 or back == days - 1:
+            for cat, desc, amount in monthly:
+                db.add(Expense(tenant_id=tenant_id, expense_date=d, category=cat, description=desc,
+                               amount=amount, payment_method="bank"))
+        if d.weekday() in (0, 3):
+            db.add(Expense(tenant_id=tenant_id, expense_date=d, category="carburant",
+                           description="Gazoline pour la génératrice",
+                           amount=round(rnd.uniform(4500, 7500), -2), payment_method="cash"))
+        if d.weekday() == 2:
+            db.add(Expense(tenant_id=tenant_id, expense_date=d, category="transport",
+                           description="Livraison depuis le dépôt", amount=round(rnd.uniform(1000, 2500), -2),
+                           payment_method="mobile"))
     db.flush()
 
 

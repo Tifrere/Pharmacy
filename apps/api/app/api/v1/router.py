@@ -3,12 +3,14 @@ from fastapi import APIRouter
 from app.api.v1 import (
     auth,
     batches,
+    cash,
     controlled,
     counts,
     customers,
     dashboard,
     dispensings,
     exports,
+    finance,
     imports,
     inventories,
     medications,
@@ -58,3 +60,5 @@ api_router.include_router(pharmacovigilance.router)
 api_router.include_router(imports.router)
 api_router.include_router(exports.router)
 api_router.include_router(reports.router)
+api_router.include_router(cash.router)
+api_router.include_router(finance.router)

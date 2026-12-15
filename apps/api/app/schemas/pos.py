@@ -29,6 +29,7 @@ class PosSaleCreate(BaseModel):
     override_reason: str | None = None
     offline_created: bool = False
     sync_id: uuid.UUID | None = None
+    cash_session_id: uuid.UUID | None = None
 
 
 class PosSaleLineOut(BaseModel):
@@ -68,5 +69,6 @@ class PosSaleOut(BaseModel):
     status: str
     offline_created: bool
     sync_id: uuid.UUID | None
+    cash_session_id: uuid.UUID | None = None
     lines: list[PosSaleLineOut]
     payments: list[PosPaymentOut]
