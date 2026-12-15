@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    ai,
     auth,
     batches,
     cash,
@@ -66,3 +67,4 @@ api_router.include_router(cash.router)
 api_router.include_router(finance.router)
 api_router.include_router(compliance.router)
 api_router.include_router(whatsapp.router)
+api_router.include_router(ai.router)

@@ -44,7 +44,7 @@ const NAV: { section: string; items: Item[] }[] = [
   ] },
   { section: "Canaux & IA", items: [
     { label: "WhatsApp AI", href: "/whatsapp" },
-    { label: "Pharmacy AI", href: null },
+    { label: "Pharmacy AI", href: "/pharmacy-ai" },
   ] },
   { section: "Administration", items: [
     { label: "Conformité", href: "/conformite" },
