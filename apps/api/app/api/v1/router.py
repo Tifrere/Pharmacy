@@ -4,6 +4,7 @@ from app.api.v1 import (
     auth,
     batches,
     cash,
+    compliance,
     controlled,
     counts,
     customers,
@@ -62,3 +63,4 @@ api_router.include_router(exports.router)
 api_router.include_router(reports.router)
 api_router.include_router(cash.router)
 api_router.include_router(finance.router)
+api_router.include_router(compliance.router)

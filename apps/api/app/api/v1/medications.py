@@ -17,7 +17,7 @@ from app.schemas.medication import (
 )
 from app.schemas.pagination import Page, SortDir
 from app.schemas.traceability import ItemSupplierGroup
-from app.services import traceability_service
+from app.services import compliance_service, traceability_service
 from app.services.search import or_search
 
 router = APIRouter(prefix="/medications", tags=["medications"])
@@ -102,6 +102,9 @@ def create_medication(
         db.flush()
     except IntegrityError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Conflit d'unicité: {e.orig}")
+    # Conformité : une DCI de la liste réglementée rend le médicament réglementé d'office
+    if not obj.is_controlled and compliance_service.match(obj, compliance_service.active_substances(db)):
+        compliance_service.flag_medication(db, obj, user_id=user.id)
     log_action(db, user, "medications.create", "medication", str(obj.id), payload.model_dump())
     return obj
 
@@ -131,12 +134,19 @@ def update_medication(
     changes = payload.model_dump(exclude_unset=True)
     if "default_supplier_id" in changes:
         traceability_service.check_supplier(db, changes["default_supplier_id"])
+    try:
+        compliance_service.guard_unflag(db, obj, changes, user_id=user.id)
+    except compliance_service.ComplianceError as e:
+        db.commit()   # garder la trace du refus dans le journal
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e))
     for k, v in changes.items():
         setattr(obj, k, v)
     try:
         db.flush()
     except IntegrityError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Conflit d'unicité: {e.orig}")
+    if not obj.is_controlled and compliance_service.match(obj, compliance_service.active_substances(db)):
+        compliance_service.flag_medication(db, obj, user_id=user.id)
     log_action(db, user, "medications.update", "medication", str(obj.id), changes)
     return obj
 

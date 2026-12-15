@@ -110,7 +110,9 @@ def test_controlled_register_is_immutable(client, registered):
     })
     assert r.status_code == 201, r.text
     reg = client.get("/api/v1/controlled/register", headers=h).json()
-    assert reg["total"] == 1 and reg["items"][0]["direction"] == "out"
+    # 2 entrées (mise en stock des 2 lots, écrites au registre) puis 1 sortie
+    assert reg["total"] == 3 and reg["items"][0]["direction"] == "out"
+    assert sorted(i["direction"] for i in reg["items"]) == ["in", "in", "out"]
 
     import pytest as _pytest
     from sqlalchemy import text

@@ -1,6 +1,7 @@
 from app.models.audit import AuditLog
 from app.models.base import Base
 from app.models.batch import Batch
+from app.models.compliance import ControlledSubstance, ControlledSubstanceEvent
 from app.models.controlled import ControlledRegister
 from app.models.customer import Customer
 from app.models.dispensing import Dispensing, DispensingLine
@@ -37,4 +38,5 @@ __all__ = [
     "CashRegister", "PosSale", "PosSaleLine", "PosPayment", "ControlledRegister",
     "DrugInteraction", "Allergy", "SafetyCheck", "PriceList", "PriceListItem", "Promotion",
     "AdverseEvent", "ExchangeRate", "CashSession", "CashMovement", "Expense",
+    "ControlledSubstance", "ControlledSubstanceEvent",
 ]

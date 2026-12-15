@@ -12,7 +12,7 @@ from app.models.stock import StockItem, StockMovement
 from app.models.user import User
 from app.schemas.pagination import Page
 from app.schemas.stock import StockItemOut, StockMovementCreate, StockMovementOut
-from app.services import stock_service
+from app.services import compliance_service, stock_service
 from app.services.barcode import resolve_barcode
 from app.services.fefo import pick_fefo
 
@@ -61,6 +61,14 @@ def create_movement(
         )
     except ValueError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+    if payload.item_type == "medication":
+        # Registre des réglementés : toute entrée/sortie manuelle y est écrite
+        signed = stock_service._signed(payload.movement_type, float(payload.quantity))
+        compliance_service.record(
+            db, medication_id=payload.item_id, batch_id=payload.batch_id,
+            direction="in" if signed > 0 else "out", quantity=abs(signed), performed_by=user.id,
+            notes=f"Mouvement de stock ({payload.movement_type}){' : ' + payload.reason if payload.reason else ''}",
+        )
 
     mv = db.scalar(select(StockMovement).order_by(StockMovement.performed_at.desc()).limit(1))
     log_action(db, user, "stock.movement", "stock_movement", str(mv.id),

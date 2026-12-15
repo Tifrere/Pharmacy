@@ -21,7 +21,7 @@ from app.schemas.procurement import (
     PurchaseOrderCreate,
     PurchaseOrderOut,
 )
-from app.services import stock_service
+from app.services import compliance_service, stock_service
 
 router = APIRouter(prefix="/purchase-orders", tags=["procurement"])
 
@@ -138,6 +138,12 @@ def receive_po(
             reference_type="goods_receipt", reference_id=receipt.id,
             performed_by=user.id,
         )
+        if line.item_type == "medication":
+            compliance_service.record(
+                db, medication_id=line.item_id, batch_id=batch.id, direction="in",
+                quantity=line.quantity_received, performed_by=user.id,
+                notes=f"Réception commande {po.order_number}",
+            )
 
         # 4. Mettre à jour la ligne PO
         pol = db.get(PurchaseOrderLine, line.purchase_order_line_id)

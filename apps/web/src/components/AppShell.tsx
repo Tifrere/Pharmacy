@@ -44,9 +44,11 @@ const NAV: { section: string; items: Item[] }[] = [
   { section: "À venir", items: [
     { label: "WhatsApp AI", href: null },
     { label: "Pharmacy AI", href: null },
-    { label: "Conformité", href: null },
   ] },
-  { section: "Administration", items: [{ label: "Utilisateurs", href: "/users" }] },
+  { section: "Administration", items: [
+    { label: "Conformité", href: "/conformite" },
+    { label: "Utilisateurs", href: "/users" },
+  ] },
 ];
 
 export default function AppShell({ children }: { children: React.ReactNode }) {

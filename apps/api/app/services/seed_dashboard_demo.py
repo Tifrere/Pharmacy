@@ -17,6 +17,7 @@ from datetime import timedelta
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
 from app.models.batch import Batch
 from app.models.controlled import ControlledRegister
 from app.models.dispensing import Dispensing, DispensingLine
@@ -29,6 +30,7 @@ from app.models.procurement import GoodsReceipt, GoodsReceiptLine, PurchaseOrder
 from app.models.product import Product
 from app.models.stock import StockItem
 from app.models.supplier import Supplier
+from app.models.user import User
 from app.models.warehouse import Warehouse, WarehouseLocation, WarehouseZone
 from app.services.dashboard_service import _day_start, local_now
 
@@ -61,6 +63,10 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
     today = now.date()
 
     db.add(ExchangeRate(tenant_id=tenant_id, rate_date=today, htg_per_usd=131.5, source="BRH"))
+
+    # Deuxième utilisateur : pharmacien, témoin possible des régularisations du registre (Conformité)
+    db.add(User(tenant_id=tenant_id, email="pharmacien.demo@example.com", password_hash=hash_password("demo12345"),
+                full_name="Pharmacienne Démo", roles=["pharmacist"]))
 
     whs = []
     for code, name, wtype in (("OFF", "Officine centrale · Pétion-Ville", "main"),
