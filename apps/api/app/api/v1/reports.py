@@ -1,16 +1,21 @@
 import uuid
 from datetime import date, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.deps import require_permission, tenant_db
+from app.core.audit import log_action
+from app.core.deps import get_current_user, require_permission, tenant_db
+from app.core.permissions import permissions_for_roles
 from app.models.batch import Batch
 from app.models.medication import Medication
 from app.models.product import Product
+from app.models.report import ReportExecution
 from app.models.stock import StockItem
+from app.models.tenant import Tenant
 from app.models.user import User
 from app.models.warehouse import Warehouse
 from app.schemas.reports import (
@@ -23,8 +28,108 @@ from app.schemas.reports_summary import ReportsSummary, SummaryKPI
 from app.services.export import to_csv
 from app.services.pdf import expiring_pdf, stockouts_pdf
 from app.services.pdf_summary import summary_pdf
+from app.services.reports import engine
+from app.services.reports.catalog import BY_CODE, REPORTS
 
 router = APIRouter(prefix="/reports", tags=["reports"])
+
+
+# ================================================================ moteur de rapports
+
+class RunIn(BaseModel):
+    format: str = Field("pdf", pattern="^(pdf|xlsx|csv|json)$")
+    params: dict = Field(default_factory=dict)
+
+
+class PreviewIn(BaseModel):
+    params: dict = Field(default_factory=dict)
+
+
+def _definition(code: str, user: User) -> engine.ReportDefinition:
+    defn = BY_CODE.get(code)
+    if not defn:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rapport inconnu")
+    if defn.permission not in permissions_for_roles(user.roles):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Permission requise : {defn.permission}")
+    return defn
+
+
+def _execution_out(e: ReportExecution, users: dict | None = None) -> dict:
+    return {
+        "id": str(e.id), "report_code": e.report_code, "title": e.title, "params": e.params, "format": e.format,
+        "status": e.status, "file_name": e.file_name, "size_bytes": e.size_bytes, "summary": e.summary,
+        "duration_ms": e.duration_ms, "created_at": e.created_at.isoformat() if e.created_at else None,
+        "created_by": (users or {}).get(e.created_by),
+    }
+
+
+@router.get("")
+def report_catalog(user: User = Depends(get_current_user)):
+    """Catalogue : tous les rapports, avec les droits de l'utilisateur et leur disponibilité."""
+    perms = permissions_for_roles(user.roles)
+    return {"categories": engine.CATEGORIES, "reports": [r.meta(perms) for r in REPORTS]}
+
+
+@router.get("/executions")
+def report_executions(
+    code: str | None = None, limit: int = Query(30, ge=1, le=200),
+    db: Session = Depends(tenant_db), user: User = Depends(get_current_user),
+):
+    """Historique des exécutions, limité aux rapports que l'utilisateur peut lire."""
+    perms = permissions_for_roles(user.roles)
+    allowed = [r.code for r in REPORTS if r.permission in perms]
+    stmt = select(ReportExecution).where(ReportExecution.report_code.in_(allowed))
+    if code:
+        stmt = stmt.where(ReportExecution.report_code == code)
+    rows = db.scalars(stmt.order_by(ReportExecution.created_at.desc()).limit(limit)).all()
+    users = dict(db.execute(select(User.id, User.full_name)).all())
+    return [_execution_out(e, users) for e in rows]
+
+
+@router.get("/executions/{execution_id}/download")
+def report_download(execution_id: uuid.UUID, db: Session = Depends(tenant_db),
+                    user: User = Depends(get_current_user)):
+    e = db.get(ReportExecution, execution_id)
+    if not e or e.content is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Fichier introuvable")
+    _definition(e.report_code, user)
+    log_action(db, user, "report.download", "report_execution", str(e.id), {"code": e.report_code})
+    return Response(content=e.content, media_type=e.content_type or "application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{e.file_name}"'})
+
+
+@router.post("/{code}/preview")
+def report_preview(code: str, payload: PreviewIn, db: Session = Depends(tenant_db),
+                   user: User = Depends(get_current_user)):
+    """Calcule le rapport et renvoie sa structure (aperçu à l'écran, rien n'est archivé)."""
+    defn = _definition(code, user)
+    try:
+        params = engine.parse_params(defn, payload.params)
+        result = engine.build(db, defn, db.get(Tenant, user.tenant_id), params)
+    except engine.ReportError as err:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(err))
+    return {"params": engine.params_to_json(params), "result": result.to_dict()}
+
+
+@router.post("/{code}/run", status_code=201)
+def report_run(code: str, payload: RunIn, db: Session = Depends(tenant_db),
+               user: User = Depends(get_current_user)):
+    """Exécute le rapport, produit le fichier demandé et l'archive dans l'historique."""
+    defn = _definition(code, user)
+    try:
+        e = engine.run(db, defn, db.get(Tenant, user.tenant_id), user, payload.params, payload.format)
+    except engine.ReportError as err:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(err))
+    log_action(db, user, "report.run", "report_execution", str(e.id),
+               {"code": code, "format": payload.format, "params": e.params})
+    return _execution_out(e, {user.id: user.full_name})
+
+
+@router.get("/{code}/history")
+def report_history(code: str, limit: int = Query(20, ge=1, le=200), db: Session = Depends(tenant_db),
+                   user: User = Depends(get_current_user)):
+    _definition(code, user)
+    return report_executions(code=code, limit=limit, db=db, user=user)
 
 
 def _item_meta(db: Session, item_type: str, item_id) -> tuple[str | None, str | None]:

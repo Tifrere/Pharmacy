@@ -1,6 +1,6 @@
 """Caisse & Finance : session de caisse, ventes liées, mouvements, clôture avec écart, dépenses, synthèse."""
-from datetime import date
 
+from app.services.pricing_service import local_today
 from tests.test_sales_dispensing import _setup
 
 
@@ -85,7 +85,7 @@ def test_expenses_and_period_summary(client, registered, registered_other):
         "lines": [{"item_type": "medication", "item_id": med["id"], "quantity": 4}],
         "payments": [{"method": "cash", "amount": 1000}],
     })
-    today = date.today().isoformat()
+    today = local_today().isoformat()
 
     # Dépense payée en espèces depuis la caisse → sortie de caisse liée
     r = client.post("/api/v1/finance/expenses", headers=h, json={
