@@ -34,6 +34,20 @@ class Settings(BaseSettings):
     WHATSAPP_APP_SECRET: str | None = None
     WHATSAPP_ACCESS_TOKEN: str | None = None
     WHATSAPP_GRAPH_URL: str = "https://graph.facebook.com/v23.0"
+    # Modèle WhatsApp approuvé (en-tête document) pour envoyer les rapports planifiés hors fenêtre de 24 h.
+    WHATSAPP_REPORT_TEMPLATE: str | None = None
+    WHATSAPP_REPORT_TEMPLATE_LANG: str = "fr"
+
+    # Rapports planifiés. Sans SMTP_HOST, les envois e-mail sont simulés (statut « démo »).
+    SCHEDULER_ENABLED: bool = True    # boucle intégrée à l'API ; mettre false si un cron lance scripts.run_due_reports
+    SCHEDULER_INTERVAL_SECONDS: int = 60
+    SMTP_HOST: str | None = None
+    SMTP_PORT: int = 587
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM: str = "NEURYNEX Pharmacy <rapports@neurynex.local>"
+    SMTP_STARTTLS: bool = True
+    SMTP_SSL: bool = False
 
 
 settings = Settings()

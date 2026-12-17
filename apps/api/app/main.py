@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -7,8 +9,21 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.db import SessionLocal
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    scheduler = None
+    if settings.SCHEDULER_ENABLED:
+        from app.services.reports.scheduling import SchedulerThread
+        scheduler = SchedulerThread()
+        scheduler.start()
+    yield
+    if scheduler:
+        scheduler.stop()
+
+
 app = FastAPI(
-    title=settings.APP_NAME, version="0.1.0",
+    title=settings.APP_NAME, version="0.1.0", lifespan=lifespan,
     docs_url="/docs", redoc_url="/redoc", openapi_url="/openapi.json",
 )
 

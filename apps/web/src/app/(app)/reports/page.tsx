@@ -19,9 +19,21 @@ type Col = { key: string; label: string; kind: string; align: string | null };
 type Section = { title: string; columns: Col[]; rows: Record<string, any>[]; note: string | null; totals: Record<string, any> | null; in_pdf: boolean };
 type Kpi = { label: string; value: any; kind: string; hint: string | null; tone: string | null };
 type Result = { title: string; subtitle: string; kpis: Kpi[]; sections: Section[]; notes: string[]; signatures: string[] };
+type Schedule = {
+  id: string; report_code: string; report_title: string; name: string; format: string; period: string | null; period_label: string | null;
+  params: Record<string, any>; frequency: string; hour: number; minute: number; weekday: number | null; day_of_month: number | null; when: string;
+  emails: string[]; whatsapp_numbers: string[]; is_active: boolean; next_run_at: string | null; last_run_at: string | null;
+  last_status: string | null; last_error: string | null; created_by: string | null;
+};
+type Options = {
+  periods: Record<string, string>; frequencies: Record<string, string>; weekdays: string[]; timezone: string;
+  email_mode: "smtp" | "demo"; scheduler_enabled: boolean; can_schedule: boolean;
+};
+type Delivery = { id: string; channel: string; recipient: string; status: string; error: string | null; created_at: string; title?: string };
 type Execution = {
   id: string; report_code: string; title: string; params: Record<string, any>; format: string; status: string;
   file_name: string; size_bytes: number; summary: { subtitle?: string }; duration_ms: number; created_at: string; created_by: string | null;
+  trigger?: string;
 };
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -71,6 +83,27 @@ function paramsLabel(p: Record<string, any>): string {
   return parts.join(" · ") || "paramètres par défaut";
 }
 
+const dt = (v: string | null) => (v ? new Date(v).toLocaleString("fr-FR", { timeZone: "America/Port-au-Prince", dateStyle: "short", timeStyle: "short" }) : "—");
+const STATUS: Record<string, { label: string; cls: string }> = {
+  success: { label: "Envoyé", cls: "text-nx-ok" },
+  partial: { label: "Envoi partiel", cls: "text-nx-amber" },
+  error: { label: "Échec", cls: "text-nx-hot" },
+  sent: { label: "Envoyé", cls: "text-nx-ok" },
+  demo: { label: "Simulé (démo)", cls: "text-nx-amber" },
+  failed: { label: "Échec", cls: "text-nx-hot" },
+};
+/* Suggestions de planification selon le rapport : fréquence, heure, période */
+const SUGGEST: Record<string, { frequency: string; hour: number; period: string; day_of_month?: number; weekday?: number }> = {
+  daily_sales: { frequency: "daily", hour: 23, period: "today" },
+  z_report: { frequency: "daily", hour: 22, period: "today" },
+  stockouts: { frequency: "daily", hour: 7, period: "today" },
+  expiring: { frequency: "weekly", hour: 7, period: "today", weekday: 0 },
+  finance_period: { frequency: "weekly", hour: 7, period: "previous_week", weekday: 0 },
+  stock_valuation: { frequency: "monthly", hour: 6, period: "previous_month", day_of_month: 1 },
+};
+const DEFAULT_SUGGEST = { frequency: "monthly", hour: 7, period: "previous_month", day_of_month: 1 };
+const splitList = (v: string) => v.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+
 export default function ReportsPage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [history, setHistory] = useState<Execution[]>([]);
@@ -79,12 +112,16 @@ export default function ReportsPage() {
   const [showPlanned, setShowPlanned] = useState(true);
   const [open, setOpen] = useState<Report | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [options, setOptions] = useState<Options | null>(null);
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
 
   const loadHistory = useCallback(() => {
     apiFetch<Execution[]>("/api/v1/reports/executions?limit=12").then(setHistory).catch(() => {});
+    apiFetch<Schedule[]>("/api/v1/reports/schedules").then(setSchedules).catch(() => {});
   }, []);
   useEffect(() => {
     apiFetch<Catalog>("/api/v1/reports").then(setCatalog).catch((e) => setErr(e?.message ?? "Erreur"));
+    apiFetch<Options>("/api/v1/reports/scheduling/options").then(setOptions).catch(() => {});
     loadHistory();
   }, [loadHistory]);
 
@@ -156,6 +193,8 @@ export default function ReportsPage() {
           {catalog && reports.length === 0 && <p className="text-sm text-nx-mute">Aucun rapport ne correspond.</p>}
         </div>
 
+        <Schedules rows={schedules} options={options} reload={loadHistory} onError={setErr} />
+
         <section className="rounded-lg border border-nx-line bg-nx-panel">
           <div className="flex items-center justify-between border-b border-nx-line px-4 py-3">
             <h2 className="font-semibold">Dernières exécutions</h2>
@@ -165,7 +204,7 @@ export default function ReportsPage() {
         </section>
       </div>
 
-      {open && <ReportPanel report={open} onClose={() => setOpen(null)} onRun={loadHistory} />}
+      {open && <ReportPanel report={open} schedOptions={options} onClose={() => setOpen(null)} onRun={loadHistory} />}
     </AppShell>
   );
 }
@@ -185,8 +224,8 @@ function HistoryTable({ rows, onError, showTitle }: { rows: Execution[]; onError
       <tbody>
         {rows.map((e) => (
           <tr key={e.id} className="border-t border-nx-line">
-            <td className="px-4 py-2 whitespace-nowrap">{new Date(e.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</td>
-            {showTitle && <td className="px-4 py-2">{e.title}</td>}
+            <td className="px-4 py-2 whitespace-nowrap">{dt(e.created_at)}</td>
+            {showTitle && <td className="px-4 py-2">{e.title}{e.trigger === "schedule" && <span className="ml-2 rounded bg-nx-panel2 px-1.5 py-0.5 text-[10px] text-nx-cyan">planifié</span>}</td>}
             <td className="px-4 py-2 text-nx-mute">{paramsLabel(e.params)}</td>
             <td className="px-4 py-2 text-nx-mute">{e.created_by ?? "—"}</td>
             <td className="px-4 py-2">{FORMAT_LABEL[e.format]}</td>
@@ -218,13 +257,15 @@ function ParamInput({ p, value, onChange, options }: { p: Param; value: any; onC
   return <input type="date" className={input} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} />;
 }
 
-function ReportPanel({ report, onClose, onRun }: { report: Report; onClose: () => void; onRun: () => void }) {
+function ReportPanel({ report, schedOptions, onClose, onRun }: { report: Report; schedOptions: Options | null; onClose: () => void; onRun: () => void }) {
+  const [planning, setPlanning] = useState(false);
   const [values, setValues] = useState<Record<string, any>>(() => Object.fromEntries(report.params.map((p) => [p.name, p.default])));
   const [options, setOptions] = useState<Record<string, { value: string; label: string }[]>>({});
   const [preview, setPreview] = useState<Result | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [history, setHistory] = useState<Execution[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const loadHistory = useCallback(() => {
     apiFetch<Execution[]>(`/api/v1/reports/${report.code}/history?limit=8`).then(setHistory).catch(() => {});
@@ -286,6 +327,9 @@ function ReportPanel({ report, onClose, onRun }: { report: Report; onClose: () =
           ))}
           <button className={btn} disabled={!!busy} onClick={() => runPreview(values)}>{busy === "preview" ? "Calcul…" : "Actualiser l'aperçu"}</button>
           <div className="ml-auto flex gap-2">
+            {schedOptions?.can_schedule && (
+              <button className={btn} onClick={() => setPlanning((v) => !v)}>{planning ? "Masquer la planification" : "Planifier l'envoi…"}</button>
+            )}
             {report.formats.map((f) => (
               <button key={f} className={f === "pdf" ? btnMain : btn} disabled={!!busy} onClick={() => generate(f)}>
                 {busy === f ? "Génération…" : `${FORMAT_LABEL[f]} ↓`}
@@ -295,6 +339,11 @@ function ReportPanel({ report, onClose, onRun }: { report: Report; onClose: () =
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+          {planning && schedOptions && (
+            <ScheduleForm report={report} options={schedOptions} values={values}
+              onDone={(msg) => { setPlanning(false); setNotice(msg); onRun(); }} />
+          )}
+          {notice && <div className="rounded border border-nx-ok/40 bg-nx-ok/10 p-3 text-sm text-nx-ok">{notice}</div>}
           {err && <div className="rounded border border-nx-hot/50 bg-nx-hot/10 p-3 text-sm text-nx-hot">{err}</div>}
           {!preview && !err && <p className="text-sm text-nx-mute">Calcul de l&apos;aperçu…</p>}
           {preview && <Preview r={preview} />}
@@ -372,6 +421,180 @@ function SectionTable({ s }: { s: Section }) {
         </button>
       )}
       {s.note && <p className="mt-1 text-xs italic text-nx-mute">{s.note}</p>}
+    </section>
+  );
+}
+
+function ScheduleForm({ report, options, values, onDone }: { report: Report; options: Options; values: Record<string, any>; onDone: (msg: string) => void }) {
+  const sug = SUGGEST[report.code] ?? DEFAULT_SUGGEST;
+  const hasPeriod = report.params.some((p) => ["date", "date_from", "date_to"].includes(p.kind));
+  const [f, setF] = useState({
+    name: report.title, format: report.formats[0], period: sug.period, frequency: sug.frequency,
+    time: `${String(sug.hour).padStart(2, "0")}:00`, weekday: sug.weekday ?? 0, day_of_month: sug.day_of_month ?? 1,
+    emails: "", numbers: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const set = (k: string, v: any) => setF((s) => ({ ...s, [k]: v }));
+  const fixed = Object.fromEntries(report.params.filter((p) => p.kind === "warehouse" || p.kind === "int").map((p) => [p.name, values[p.name]]));
+
+  async function save() {
+    setBusy(true); setErr(null);
+    const [hour, minute] = f.time.split(":").map(Number);
+    try {
+      const s = await apiFetch<Schedule>("/api/v1/reports/schedules", {
+        method: "POST", body: JSON.stringify({
+          report_code: report.code, name: f.name, format: f.format, period: hasPeriod ? f.period : null, params: fixed,
+          frequency: f.frequency, hour, minute, weekday: f.frequency === "weekly" ? Number(f.weekday) : null,
+          day_of_month: f.frequency === "monthly" ? Number(f.day_of_month) : null,
+          emails: splitList(f.emails), whatsapp_numbers: splitList(f.numbers),
+        }),
+      });
+      onDone(`Planification enregistrée : ${s.when.toLowerCase()}. Prochain envoi le ${dt(s.next_run_at)}.`);
+    } catch (e: any) { setErr(e?.message ?? "Erreur"); } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="space-y-4 rounded-lg border border-nx-cyan/40 bg-nx-panel p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-semibold">Envoi automatique</h3>
+        <span className="text-xs text-nx-mute">Heures d&apos;Haïti · le rapport est calculé au moment de l&apos;envoi, avec vos droits</span>
+      </div>
+      {options.email_mode === "demo" && (
+        <p className="rounded border border-nx-amber/40 bg-nx-amber/10 p-2 text-xs text-nx-amber">
+          Mode démonstration : aucun serveur d&apos;e-mail n&apos;est configuré (SMTP_HOST) et le canal WhatsApp est en démo. Les envois sont enregistrés comme « simulés ».
+        </p>
+      )}
+      <div className="grid gap-3 md:grid-cols-4">
+        <label className="text-xs text-nx-mute md:col-span-2">Nom<input className={`${input} mt-1`} value={f.name} onChange={(e) => set("name", e.target.value)} /></label>
+        <label className="text-xs text-nx-mute">Format
+          <select className={`${input} mt-1`} value={f.format} onChange={(e) => set("format", e.target.value)}>
+            {report.formats.map((x) => <option key={x} value={x}>{FORMAT_LABEL[x]}</option>)}
+          </select>
+        </label>
+        {hasPeriod && (
+          <label className="text-xs text-nx-mute">Période couverte
+            <select className={`${input} mt-1`} value={f.period} onChange={(e) => set("period", e.target.value)}>
+              {Object.entries(options.periods).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="text-xs text-nx-mute">Fréquence
+          <select className={`${input} mt-1`} value={f.frequency} onChange={(e) => set("frequency", e.target.value)}>
+            {Object.entries(options.frequencies).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        {f.frequency === "weekly" && (
+          <label className="text-xs text-nx-mute">Jour
+            <select className={`${input} mt-1`} value={f.weekday} onChange={(e) => set("weekday", e.target.value)}>
+              {options.weekdays.map((d, i) => <option key={d} value={i}>{d}</option>)}
+            </select>
+          </label>
+        )}
+        {f.frequency === "monthly" && (
+          <label className="text-xs text-nx-mute">Jour du mois
+            <select className={`${input} mt-1`} value={f.day_of_month} onChange={(e) => set("day_of_month", e.target.value)}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="text-xs text-nx-mute">Heure<input type="time" className={`${input} mt-1`} value={f.time} onChange={(e) => set("time", e.target.value)} /></label>
+        <label className="text-xs text-nx-mute md:col-span-2">E-mails (séparés par des virgules)
+          <textarea rows={2} className={`${input} mt-1`} placeholder="direction@pharmacie.ht, comptable@cabinet.ht" value={f.emails} onChange={(e) => set("emails", e.target.value)} />
+        </label>
+        <label className="text-xs text-nx-mute md:col-span-2">Numéros WhatsApp (format international)
+          <textarea rows={2} className={`${input} mt-1`} placeholder="+509 37 00 00 00" value={f.numbers} onChange={(e) => set("numbers", e.target.value)} />
+        </label>
+      </div>
+      {err && <p className="text-sm text-nx-hot">{err}</p>}
+      <div className="flex justify-end"><button className={btnMain} disabled={busy} onClick={save}>{busy ? "Enregistrement…" : "Enregistrer la planification"}</button></div>
+    </section>
+  );
+}
+
+function Schedules({ rows, options, reload, onError }: { rows: Schedule[]; options: Options | null; reload: () => void; onError: (m: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const loadDeliveries = useCallback(() => {
+    apiFetch<Delivery[]>("/api/v1/reports/deliveries?limit=8").then(setDeliveries).catch(() => {});
+  }, []);
+  useEffect(() => { loadDeliveries(); }, [loadDeliveries, rows]);
+
+  async function act(id: string, fn: () => Promise<any>) {
+    setBusy(id);
+    try { await fn(); reload(); } catch (e: any) { onError(e?.message ?? "Erreur"); } finally { setBusy(null); }
+  }
+  return (
+    <section className="rounded-lg border border-nx-line bg-nx-panel">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-nx-line px-4 py-3">
+        <div>
+          <h2 className="font-semibold">Envois planifiés</h2>
+          <p className="text-xs text-nx-mute">Ouvrez un rapport puis « Planifier l&apos;envoi… » pour en ajouter un.</p>
+        </div>
+        {options && (
+          <span className={`text-xs ${options.email_mode === "smtp" ? "text-nx-ok" : "text-nx-amber"}`}>
+            {options.email_mode === "smtp" ? "● E-mail configuré" : "● E-mail en mode démo (SMTP non configuré)"}
+            {!options.scheduler_enabled && " · boucle désactivée (cron)"}
+          </span>
+        )}
+      </div>
+      {rows.length === 0 ? <p className="px-4 py-6 text-sm text-nx-mute">Aucun envoi planifié.</p> : (
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wider text-nx-mute">
+            <tr>
+              <th className="px-4 py-2">Rapport</th><th className="px-4 py-2">Quand</th><th className="px-4 py-2">Destinataires</th>
+              <th className="px-4 py-2">Prochain envoi</th><th className="px-4 py-2">Dernier envoi</th><th className="px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id} className={`border-t border-nx-line align-top ${s.is_active ? "" : "opacity-60"}`}>
+                <td className="px-4 py-2">
+                  <div className="font-medium">{s.name}</div>
+                  <div className="text-xs text-nx-mute">{s.report_title} · {FORMAT_LABEL[s.format]}{s.period_label ? ` · ${s.period_label}` : ""}</div>
+                </td>
+                <td className="px-4 py-2">{s.when}{!s.is_active && <div className="text-xs text-nx-amber">En pause</div>}</td>
+                <td className="px-4 py-2 text-xs">
+                  {s.emails.map((e) => <div key={e}>✉ {e}</div>)}
+                  {s.whatsapp_numbers.map((n) => <div key={n}>☏ {n}</div>)}
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap">{s.is_active ? dt(s.next_run_at) : "—"}</td>
+                <td className="px-4 py-2">
+                  {s.last_status ? <span className={STATUS[s.last_status]?.cls}>{STATUS[s.last_status]?.label}</span> : <span className="text-nx-mute">Jamais</span>}
+                  {s.last_run_at && <div className="text-xs text-nx-mute">{dt(s.last_run_at)}</div>}
+                  {s.last_error && <div className="max-w-xs text-xs text-nx-hot">{s.last_error}</div>}
+                </td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">
+                  <button className="text-nx-cyan hover:underline disabled:opacity-40" disabled={busy === s.id}
+                    onClick={() => act(s.id, () => apiFetch(`/api/v1/reports/schedules/${s.id}/run-now`, { method: "POST" }))}>Envoyer maintenant</button>
+                  <button className="ml-3 text-nx-mute hover:text-nx-ink disabled:opacity-40" disabled={busy === s.id}
+                    onClick={() => act(s.id, () => apiFetch(`/api/v1/reports/schedules/${s.id}`, { method: "PATCH", body: JSON.stringify({ is_active: !s.is_active }) }))}>
+                    {s.is_active ? "Pause" : "Réactiver"}
+                  </button>
+                  <button className="ml-3 text-nx-hot hover:underline disabled:opacity-40" disabled={busy === s.id}
+                    onClick={() => act(s.id, () => apiFetch(`/api/v1/reports/schedules/${s.id}`, { method: "DELETE" }))}>Supprimer</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {deliveries.length > 0 && (
+        <div className="border-t border-nx-line px-4 py-3">
+          <h3 className="mb-2 text-xs uppercase tracking-wider text-nx-mute">Derniers envois</h3>
+          <ul className="space-y-1 text-xs">
+            {deliveries.map((d) => (
+              <li key={d.id} className="flex flex-wrap gap-x-3">
+                <span className="text-nx-mute">{dt(d.created_at)}</span>
+                <span>{d.title}</span>
+                <span className="text-nx-mute">{d.channel === "email" ? "✉" : "☏"} {d.recipient}</span>
+                <span className={STATUS[d.status]?.cls}>{STATUS[d.status]?.label ?? d.status}</span>
+                {d.error && <span className="text-nx-hot">{d.error}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

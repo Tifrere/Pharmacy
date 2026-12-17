@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
@@ -8,12 +8,13 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import log_action
+from app.core.config import settings
 from app.core.deps import get_current_user, require_permission, tenant_db
 from app.core.permissions import permissions_for_roles
 from app.models.batch import Batch
 from app.models.medication import Medication
 from app.models.product import Product
-from app.models.report import ReportExecution
+from app.models.report import ReportDelivery, ReportExecution, ReportSchedule
 from app.models.stock import StockItem
 from app.models.tenant import Tenant
 from app.models.user import User
@@ -28,7 +29,9 @@ from app.schemas.reports_summary import ReportsSummary, SummaryKPI
 from app.services.export import to_csv
 from app.services.pdf import expiring_pdf, stockouts_pdf
 from app.services.pdf_summary import summary_pdf
+from app.services.pricing_service import local_today
 from app.services.reports import engine
+from app.services.reports import scheduling as sched
 from app.services.reports.catalog import BY_CODE, REPORTS
 
 router = APIRouter(prefix="/reports", tags=["reports"])
@@ -58,9 +61,167 @@ def _execution_out(e: ReportExecution, users: dict | None = None) -> dict:
     return {
         "id": str(e.id), "report_code": e.report_code, "title": e.title, "params": e.params, "format": e.format,
         "status": e.status, "file_name": e.file_name, "size_bytes": e.size_bytes, "summary": e.summary,
-        "duration_ms": e.duration_ms, "created_at": e.created_at.isoformat() if e.created_at else None,
+        "duration_ms": e.duration_ms, "trigger": e.trigger, "created_at": e.created_at.isoformat() if e.created_at else None,
         "created_by": (users or {}).get(e.created_by),
     }
+
+
+class ScheduleIn(BaseModel):
+    report_code: str
+    name: str | None = Field(None, max_length=200)
+    format: str = Field("pdf", pattern="^(pdf|xlsx|csv|json)$")
+    period: str | None = None
+    params: dict = Field(default_factory=dict)
+    frequency: str = Field(pattern="^(daily|weekly|monthly)$")
+    hour: int = Field(ge=0, le=23)
+    minute: int = Field(0, ge=0, le=59)
+    weekday: int | None = Field(None, ge=0, le=6)
+    day_of_month: int | None = Field(None, ge=1, le=28)
+    emails: list[str] = Field(default_factory=list)
+    whatsapp_numbers: list[str] = Field(default_factory=list)
+    is_active: bool = True
+
+
+class SchedulePatch(BaseModel):
+    is_active: bool | None = None
+
+
+def _schedule_out(s: ReportSchedule, users: dict | None = None) -> dict:
+    defn = BY_CODE.get(s.report_code)
+    return {
+        "id": str(s.id), "report_code": s.report_code, "report_title": defn.title if defn else s.report_code,
+        "name": s.name, "format": s.format, "period": s.period,
+        "period_label": sched.PERIODS.get(s.period or "", None), "params": s.params, "frequency": s.frequency,
+        "hour": s.hour, "minute": s.minute, "weekday": s.weekday, "day_of_month": s.day_of_month,
+        "when": sched.describe(s), "emails": s.emails, "whatsapp_numbers": s.whatsapp_numbers,
+        "is_active": s.is_active, "next_run_at": s.next_run_at.isoformat() if s.next_run_at else None,
+        "last_run_at": s.last_run_at.isoformat() if s.last_run_at else None, "last_status": s.last_status,
+        "last_error": s.last_error, "last_execution_id": str(s.last_execution_id) if s.last_execution_id else None,
+        "created_by": (users or {}).get(s.created_by),
+    }
+
+
+def _delivery_out(d: ReportDelivery) -> dict:
+    return {"id": str(d.id), "execution_id": str(d.execution_id), "schedule_id": str(d.schedule_id) if d.schedule_id
+            else None, "channel": d.channel, "recipient": d.recipient, "status": d.status, "error": d.error,
+            "created_at": d.created_at.isoformat() if d.created_at else None}
+
+
+def _check_schedule_rights(user: User, code: str) -> engine.ReportDefinition:
+    if "reports.schedule" not in permissions_for_roles(user.roles):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Permission requise : reports.schedule")
+    defn = _definition(code, user)
+    if not defn.available:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ce rapport n'est pas encore disponible")
+    return defn
+
+
+@router.get("/scheduling/options")
+def scheduling_options(user: User = Depends(get_current_user)):
+    """Périodes, fréquences et état des canaux d'envoi (réels ou simulés)."""
+    return {
+        "periods": sched.PERIODS, "frequencies": sched.FREQUENCIES, "weekdays": sched.WEEKDAYS,
+        "timezone": settings.PHARMACY_TIMEZONE,
+        "email_mode": "smtp" if settings.SMTP_HOST else "demo",
+        "scheduler_enabled": settings.SCHEDULER_ENABLED,
+        "can_schedule": "reports.schedule" in permissions_for_roles(user.roles),
+    }
+
+
+@router.get("/schedules")
+def list_schedules(db: Session = Depends(tenant_db), user: User = Depends(get_current_user)):
+    perms = permissions_for_roles(user.roles)
+    allowed = [r.code for r in REPORTS if r.permission in perms]
+    rows = db.scalars(select(ReportSchedule).where(ReportSchedule.report_code.in_(allowed))
+                      .order_by(ReportSchedule.next_run_at.asc().nulls_last())).all()
+    users = dict(db.execute(select(User.id, User.full_name)).all())
+    return [_schedule_out(s, users) for s in rows]
+
+
+@router.post("/schedules", status_code=201)
+def create_schedule(payload: ScheduleIn, db: Session = Depends(tenant_db), user: User = Depends(get_current_user)):
+    defn = _check_schedule_rights(user, payload.report_code)
+    try:
+        if payload.format not in defn.formats:
+            raise sched.ScheduleError(f"Format {payload.format} non proposé pour ce rapport")
+        if sched.needs_period(defn) and payload.period not in sched.PERIODS:
+            raise sched.ScheduleError("Choisissez la période couverte par le rapport")
+        sched.validate_timing(payload.frequency, payload.hour, payload.minute, payload.weekday, payload.day_of_month)
+        emails, numbers = sched.normalize_recipients(payload.emails, payload.whatsapp_numbers)
+        fixed = {k: v for k, v in payload.params.items()
+                 if k in {p.name for p in defn.params if p.kind in ("warehouse", "int")}}
+        engine.parse_params(defn, sched.resolve_params(defn, payload.period, fixed, local_today()))      # vérifie les paramètres fixes
+    except (sched.ScheduleError, engine.ReportError) as err:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(err))
+    s = ReportSchedule(
+        report_code=defn.code, name=(payload.name or defn.title).strip(), format=payload.format,
+        period=payload.period if sched.needs_period(defn) else None, params=engine.params_to_json(
+            {k: v for k, v in fixed.items() if v not in (None, "")}),
+        frequency=payload.frequency, hour=payload.hour, minute=payload.minute,
+        weekday=payload.weekday if payload.frequency == "weekly" else None,
+        day_of_month=payload.day_of_month if payload.frequency == "monthly" else None,
+        emails=emails, whatsapp_numbers=numbers, is_active=payload.is_active, created_by=user.id,
+    )
+    s.next_run_at = sched.next_run(s, datetime.now(UTC))
+    db.add(s)
+    db.flush()
+    log_action(db, user, "report.schedule.create", "report_schedule", str(s.id),
+               {"code": s.report_code, "when": sched.describe(s), "emails": emails, "whatsapp": numbers})
+    return _schedule_out(s, {user.id: user.full_name})
+
+
+def _get_schedule(db: Session, schedule_id, user: User) -> ReportSchedule:
+    s = db.get(ReportSchedule, schedule_id)
+    if not s:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Planification introuvable")
+    _check_schedule_rights(user, s.report_code)
+    return s
+
+
+@router.patch("/schedules/{schedule_id}")
+def update_schedule(schedule_id: uuid.UUID, payload: SchedulePatch, db: Session = Depends(tenant_db),
+                    user: User = Depends(get_current_user)):
+    s = _get_schedule(db, schedule_id, user)
+    if payload.is_active is not None and payload.is_active != s.is_active:
+        s.is_active = payload.is_active
+        if s.is_active:
+            s.next_run_at = sched.next_run(s, datetime.now(UTC))
+        log_action(db, user, "report.schedule.activate" if s.is_active else "report.schedule.pause",
+                   "report_schedule", str(s.id), {})
+    db.flush()
+    return _schedule_out(s)
+
+
+@router.delete("/schedules/{schedule_id}", status_code=204)
+def delete_schedule(schedule_id: uuid.UUID, db: Session = Depends(tenant_db), user: User = Depends(get_current_user)):
+    s = _get_schedule(db, schedule_id, user)
+    log_action(db, user, "report.schedule.delete", "report_schedule", str(s.id), {"code": s.report_code})
+    db.delete(s)
+
+
+@router.post("/schedules/{schedule_id}/run-now")
+def run_schedule_now(schedule_id: uuid.UUID, db: Session = Depends(tenant_db),
+                     user: User = Depends(get_current_user)):
+    """Exécute et envoie tout de suite, sans décaler l'échéance prévue."""
+    s = _get_schedule(db, schedule_id, user)
+    ex = sched.run_schedule(db, s, advance=False)
+    log_action(db, user, "report.schedule.run_now", "report_schedule", str(s.id), {"status": s.last_status})
+    deliveries = db.scalars(select(ReportDelivery).where(ReportDelivery.execution_id == ex.id)).all() if ex else []
+    return {"schedule": _schedule_out(s), "deliveries": [_delivery_out(d) for d in deliveries]}
+
+
+@router.get("/deliveries")
+def list_deliveries(schedule_id: uuid.UUID | None = None, limit: int = Query(30, ge=1, le=200),
+                    db: Session = Depends(tenant_db), user: User = Depends(get_current_user)):
+    perms = permissions_for_roles(user.roles)
+    allowed = [r.code for r in REPORTS if r.permission in perms]
+    stmt = (select(ReportDelivery, ReportExecution.title)
+            .join(ReportExecution, ReportExecution.id == ReportDelivery.execution_id)
+            .where(ReportExecution.report_code.in_(allowed)))
+    if schedule_id:
+        stmt = stmt.where(ReportDelivery.schedule_id == schedule_id)
+    rows = db.execute(stmt.order_by(ReportDelivery.created_at.desc()).limit(limit)).all()
+    return [_delivery_out(d) | {"title": t} for d, t in rows]
 
 
 @router.get("")

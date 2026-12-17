@@ -16,7 +16,7 @@ from app.models.prescription import Prescription, PrescriptionLine
 from app.models.pricing import PriceList, PriceListItem, Promotion
 from app.models.procurement import GoodsReceipt, GoodsReceiptLine, PurchaseOrder, PurchaseOrderLine
 from app.models.product import Product
-from app.models.report import ReportExecution
+from app.models.report import ReportDelivery, ReportExecution, ReportSchedule
 from app.models.reservation import StockReservation
 from app.models.return_disposal import Disposal, Return, ReturnLine
 from app.models.safety import Allergy, DrugInteraction, SafetyCheck
@@ -47,5 +47,5 @@ __all__ = [
     "AdverseEvent", "ExchangeRate", "CashSession", "CashMovement", "Expense",
     "ControlledSubstance", "ControlledSubstanceEvent",
     "WhatsappChannel", "WhatsappConversation", "WhatsappMessage", "WhatsappRequest",
-    "ReportExecution",
+    "ReportExecution", "ReportSchedule", "ReportDelivery",
 ]

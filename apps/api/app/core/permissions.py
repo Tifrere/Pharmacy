@@ -34,6 +34,8 @@ Permission = Literal[
     # WhatsApp AI (approve : valider les demandes des clients) et Pharmacy AI
     "whatsapp.read", "whatsapp.write", "whatsapp.approve",
     "ai.read", "ai.write",
+    # Rapports planifiés (envoi automatique par e-mail / WhatsApp)
+    "reports.schedule",
     # Tableau de bord
     "exchange_rates.write",
 ]
@@ -47,6 +49,7 @@ _BASE_READ = {
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {
+        "reports.schedule",
         "compliance.read", "compliance.write",
         "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
         "cash.read", "cash.write", "finance.read", "finance.write",
@@ -76,6 +79,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "exchange_rates.write",
     },
     "pharmacist": {
+        "reports.schedule",
         "compliance.read", "compliance.write",
         "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
         "cash.read", "cash.write", "finance.read",

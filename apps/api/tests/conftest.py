@@ -6,6 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
+# Planificateur de rapports : pas de boucle en arrière-plan pendant les tests (déclenchée à la main)
+os.environ.setdefault("SCHEDULER_ENABLED", "false")
+
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg://neurynex:neurynex_dev@localhost:5432/neurynex_pharmacy",
