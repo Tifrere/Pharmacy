@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
+import ForecastView from "@/components/ai/ForecastView";
 
 /* Pharmacy AI : suggestions de réapprovisionnement, lots à risque de péremption, anomalies,
    et copilote de gestion. Tout est suggestion : l'équipe décide et agit. */
@@ -35,7 +36,7 @@ const btnMain = "rounded bg-nx-cyan px-3 py-1.5 text-sm font-medium text-nx-bg h
 export default function PharmacyAiPage() {
   const [data, setData] = useState<Summary | null>(null);
   const [engine, setEngine] = useState<{ engine: string; model: string | null } | null>(null);
-  const [tab, setTab] = useState<"reorder" | "expiry" | "anomalies">("reorder");
+  const [tab, setTab] = useState<"reorder" | "forecast" | "expiry" | "anomalies">("reorder");
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<React.ReactNode>(null);
 
@@ -53,7 +54,7 @@ export default function PharmacyAiPage() {
             <div className="text-[11px] uppercase tracking-[0.2em] text-nx-cyan">Canaux &amp; IA</div>
             <h1 className="text-3xl font-semibold tracking-tight">Pharmacy AI</h1>
             <p className="text-sm text-nx-mute">
-              Analyses calculées sur vos ventes et votre stock (8 dernières semaines)
+              Prévisions calculées sur vos ventes (jusqu&apos;à 15 mois) et votre stock
               {engine && <> · copilote : {engine.engine === "claude" ? `Claude (${engine.model})` : <span className="text-nx-amber">mode démonstration</span>}</>}
             </p>
           </div>
@@ -79,12 +80,13 @@ export default function PharmacyAiPage() {
         <div className="grid gap-5 2xl:grid-cols-[1fr_380px]">
           <section className="min-w-0 space-y-3">
             <div className="flex rounded-lg border border-nx-line p-1 text-sm" role="tablist">
-              {([["reorder", "Réapprovisionnement"], ["expiry", "Péremptions"], ["anomalies", "Anomalies"]] as const).map(([k, l]) => (
+              {([["reorder", "Réapprovisionnement"], ["forecast", "Prévisions"], ["expiry", "Péremptions"], ["anomalies", "Anomalies"]] as const).map(([k, l]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                         className={`flex-1 rounded px-3 py-1.5 ${tab === k ? "bg-nx-cyan/15 text-nx-cyan" : "text-nx-mute hover:text-nx-ink"}`}>{l}</button>
               ))}
             </div>
             {data && tab === "reorder" && <ReorderView rows={data.reorder} onDone={async (m) => { setMsg(m); setErr(null); await load(); }} onError={setErr} />}
+            {tab === "forecast" && <ForecastView />}
             {data && tab === "expiry" && <ExpiryView rows={data.expiry} />}
             {data && tab === "anomalies" && <AnomalyView rows={data.anomalies} />}
           </section>
@@ -120,7 +122,7 @@ function ReorderView({ rows, onDone, onError }: { rows: Reorder[]; onDone: (m: R
         <table className="w-full text-sm">
           <thead className="text-left text-xs uppercase tracking-wide text-nx-mute">
             <tr className="border-b border-nx-line">
-              <th className="px-3 py-3" /><th>Article</th><th>Urgence</th><th className="text-right">Ventes/jour</th><th className="text-right">Stock</th>
+              <th className="px-3 py-3" /><th>Article</th><th>Urgence</th><th className="text-right">Prévu/jour</th><th className="text-right">Stock</th>
               <th className="text-right">Couverture</th><th>Fournisseur</th><th className="text-right">Quantité</th><th className="px-3 text-right">Coût</th>
             </tr>
           </thead>

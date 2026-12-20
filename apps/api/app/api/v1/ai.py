@@ -67,3 +67,95 @@ def ask(payload: CopilotIn, db: Session = Depends(tenant_db), user: User = Depen
     log_action(db, user, "ai.copilot.ask", "copilot", None,
                {"question": payload.messages[-1].content[:300], "engine": res.engine, "tools": res.tools})
     return {"reply": res.reply, "engine": res.engine, "model": res.model, "tools": res.tools}
+
+
+# ---------------------------------------------------------------- prévision de la demande
+
+METHOD_LABEL = {"tendance_hebdo": "Tendance + profil hebdomadaire", "saisonnier": "Tendance + saison annuelle",
+                "intermittent": "Ventes rares (Croston)", "aucune_vente": "Aucune vente"}
+
+
+def _item_names(db: Session, keys) -> dict:
+    from sqlalchemy import select
+    out = {}
+    for t, model in insights.MODELS.items():
+        ids = [i for tt, i in keys if tt == t]
+        if ids:
+            for it in db.scalars(select(model).where(model.id.in_(ids))):
+                out[(t, it.id)] = it
+    return out
+
+
+def _fc_row(key, it, fc, stock: float) -> dict:
+    t, i = key
+    avg = fc["avg_daily"]
+    return {"item_type": t, "item_id": str(i), "name": it.name if it else "?",
+            "method": fc["method"], "method_label": METHOD_LABEL[fc["method"]],
+            "avg_daily": round(avg, 2), "next_7": round(sum(fc["daily"][:7]), 1),
+            "next_28": round(fc["total"], 1), "trend_pct": fc["trend_pct"],
+            "annual_factor": round(fc["annual"], 2), "history_days": fc["history_days"],
+            "wape": None if fc["wape"] is None else round(fc["wape"], 3),
+            "naive_wape": None if fc["naive_wape"] is None else round(fc["naive_wape"], 3),
+            "reliability": fc["reliability"], "stock": round(stock, 1),
+            "cover_days": round(stock / avg, 1) if avg > 0 else None}
+
+
+@router.get("/forecast")
+def forecast_list(db: Session = Depends(tenant_db), _: User = Depends(require_permission("ai.read"))):
+    """Prévision à 28 jours de chaque article vendu (15 derniers mois), avec la fiabilité mesurée par
+    backtest sur les 4 dernières semaines (erreur WAPE, comparée à la moyenne simple des 8 semaines)."""
+    from app.services.ai import forecast as F
+    fcs = F.forecast_all(db, with_backtest=True)
+    names = _item_names(db, fcs.keys())
+    stock = insights._stock(db)
+    rows = [_fc_row(k, names.get(k), fc, stock.get(k, 0.0)) for k, fc in fcs.items()
+            if k in names and getattr(names[k], "deleted_at", None) is None]
+    rows.sort(key=lambda r: -r["next_28"])
+    measured = [r for r in rows if r["wape"] is not None and r["naive_wape"] is not None]
+    return {"horizon_days": F.HORIZON, "items": rows,
+            "summary": {"items": len(rows), "measured": len(measured),
+                        "better_than_naive": sum(1 for r in measured if r["wape"] <= r["naive_wape"]),
+                        "by_reliability": {k: sum(1 for r in rows if r["reliability"] == k)
+                                           for k in ("bonne", "moyenne", "faible", "non mesurable",
+                                                     "données insuffisantes")}}}
+
+
+@router.get("/forecast/{item_type}/{item_id}")
+def forecast_detail(item_type: str, item_id: str, db: Session = Depends(tenant_db),
+                    _: User = Depends(require_permission("ai.read"))):
+    """Historique des 90 derniers jours + prévision à 28 jours avec intervalle à 80 %."""
+    import uuid as _uuid
+    from datetime import timedelta
+
+    from app.services import pricing_service as ps
+    from app.services.ai import forecast as F
+    if item_type not in insights.MODELS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Type d'article inconnu")
+    try:
+        iid = _uuid.UUID(item_id)
+    except ValueError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Article introuvable")
+    it = db.get(insights.MODELS[item_type], iid)
+    if not it:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Article introuvable")
+    key = (item_type, iid)
+    today = ps.local_today()
+    fc = F.forecast_all(db, with_backtest=True, keys={key}).get(key)
+    hist = F.daily_history(db, today, days=F.HISTORY_DAYS, keys={key}).get(key, {})
+    stock = insights._stock(db).get(key, 0.0)
+    if fc is None:
+        fc = F.item_forecast({}, today - timedelta(days=1))
+        fc |= {"wape": None, "naive_wape": None}
+    # Historique arrêté hier → la prévision couvre aujourd'hui et les jours suivants ; si l'article
+    # n'a été vendu qu'aujourd'hui, forecast_all a utilisé aujourd'hui et la prévision commence demain.
+    only_today = hist.get(today, 0) > 0 and not any(q > 0 for d, q in hist.items() if d < today)
+    start = today + timedelta(days=1) if only_today else today
+    end_hist = today - timedelta(days=1)
+    history = [{"date": (end_hist - timedelta(days=89 - k)).isoformat(),
+                "qty": hist.get(end_hist - timedelta(days=89 - k), 0.0)} for k in range(90)]
+    forecast = [{"date": (start + timedelta(days=k)).isoformat(), "qty": round(fc["daily"][k], 2),
+                 "lower": round(fc["lower"][k], 2), "upper": round(fc["upper"][k], 2)} for k in range(F.HORIZON)]
+    days = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+    return {"item": _fc_row(key, it, fc, stock), "history": history, "forecast": forecast,
+            "today_qty": hist.get(today, 0.0),
+            "dow_factors": [{"day": d, "factor": round(f, 2)} for d, f in zip(days, fc["dow"], strict=True)]}

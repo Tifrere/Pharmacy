@@ -1,6 +1,6 @@
 """Pharmacy AI : analyses calculées sur les données de la pharmacie (sans modèle de langage).
 
-- réapprovisionnement : demande moyenne, couverture, délai fournisseur → quantité suggérée ;
+- réapprovisionnement : demande prévue (forecast.py), stock de sécurité, délai fournisseur → quantité suggérée ;
 - péremption : lots qui ne seront probablement pas vendus avant leur date (écoulement FEFO) ;
 - anomalies : pics de sorties de réglementés, écarts de caisse, annulations, prix sous le coût.
 
@@ -29,7 +29,6 @@ from app.models.user import User
 from app.services import pricing_service as ps
 
 DEMAND_DAYS = 56          # 8 semaines d'historique
-SAFETY_DAYS = 7
 REVIEW_DAYS = 14          # commande toutes les 2 semaines environ
 EXPIRY_HORIZON = 180
 MODELS = {"medication": Medication, "product": Product}
@@ -85,44 +84,53 @@ def _last_supplier(db: Session) -> dict:
 
 
 def reorder_suggestions(db: Session) -> list[dict]:
-    dem = demand(db)
+    """Quantité à commander = demande prévue sur (délai fournisseur + période de revue) + stock de sécurité
+    − stock disponible − quantités déjà en commande. La prévision vient de forecast.py."""
+    from app.services.ai import forecast as fc_mod
+    fcs = fc_mod.forecast_all(db, horizon=fc_mod.HORIZON)
     stock = _stock(db)
     on_order = _on_order(db)
     last_sup = _last_supplier(db)
     suppliers = {s.id: s for s in db.scalars(select(Supplier).where(Supplier.deleted_at.is_(None)))}
+    dem = demand(db)
     rows = []
     for t, model in MODELS.items():
         items = db.scalars(select(model).where(model.deleted_at.is_(None), model.is_active.is_(True))).all()
         costs = ps.last_costs(db, t, [i.id for i in items])
         for it in items:
             key = (t, it.id)
-            sold = dem.get(key, 0.0)
-            if sold <= 0:
+            fc = fcs.get(key)
+            if not fc or fc["avg_daily"] <= 0:
                 continue
-            daily = sold / DEMAND_DAYS
             st = stock.get(key, 0.0)
             oo = on_order.get(key, 0.0)
             sup_id = it.default_supplier_id or last_sup.get(key)
             sup = suppliers.get(sup_id)
             lead = sup.lead_time_days if sup else 7
-            target = daily * (lead + SAFETY_DAYS + REVIEW_DAYS)
-            qty = math.ceil(target - st - oo)
+            need, safety = fc_mod.lead_time_need(fc, lead + REVIEW_DAYS)
+            need_lead, safety_lead = fc_mod.lead_time_need(fc, lead)
+            daily = fc["avg_daily"]
+            qty = math.ceil(need + safety - st - oo)
             cover = st / daily
             if qty <= 0:
                 continue
-            urgency = "rupture" if st <= 0 else "critique" if cover < lead else "a_prevoir"
-            if urgency == "a_prevoir" and cover >= lead + SAFETY_DAYS + REVIEW_DAYS:
-                continue
+            urgency = ("rupture" if st <= 0 else "critique" if st < need_lead + safety_lead else "a_prevoir")
             cost = costs.get(it.id)
+            sold = dem.get(key, 0.0)
+            trend = fc.get("trend_pct")
             rows.append({
                 "item_type": t, "item_id": str(it.id), "name": it.name,
                 "regulated": bool(getattr(it, "is_controlled", False)),
                 "daily_demand": round(daily, 2), "stock": round(st, 2), "on_order": round(oo, 2),
                 "cover_days": round(cover, 1), "lead_time_days": lead,
+                "forecast_need": round(need, 1), "safety_stock": round(safety, 1),
+                "forecast_method": fc["method"], "trend_pct": trend,
                 "suggested_qty": qty, "unit_cost": cost, "est_cost": round(qty * cost, 2) if cost else None,
                 "supplier_id": str(sup.id) if sup else None, "supplier_name": sup.name if sup else None,
-                "urgency": urgency, "low_data": sold < 5,
-                "reason": (f"{daily:.1f}/jour sur 8 semaines, stock {st:g}"
+                "urgency": urgency, "low_data": sold < 5 or fc["history_days"] < 28,
+                "reason": (f"Prévision {daily:.1f}/jour"
+                           + (f" (tendance {trend:+.0f} %)" if trend is not None and abs(trend) >= 10 else "")
+                           + f" : {need:.0f} sur {lead + REVIEW_DAYS} j + sécurité {safety:.0f}, stock {st:g}"
                            + (f" + {oo:g} en commande" if oo else "")
                            + f", délai fournisseur {lead} j : couverture {cover:.0f} j."),
             })
@@ -131,9 +139,10 @@ def reorder_suggestions(db: Session) -> list[dict]:
 
 
 def expiry_risks(db: Session) -> list[dict]:
-    """Lots à risque : écoulement FEFO au rythme de la demande moyenne."""
+    """Lots à risque : écoulement FEFO au rythme de la demande prévue (forecast.py)."""
+    from app.services.ai import forecast as fc_mod
     today = ps.local_today()
-    dem = demand(db)
+    fcs = fc_mod.forecast_all(db, horizon=EXPIRY_HORIZON)
     rows = db.execute(
         select(Batch, func.sum(StockItem.quantity))
         .join(StockItem, StockItem.batch_id == Batch.id)
@@ -152,8 +161,9 @@ def expiry_risks(db: Session) -> list[dict]:
         key = (b.item_type, b.item_id)
         qty = float(q or 0)
         days_left = (b.expiry_date - today).days
-        daily = dem.get(key, 0.0) / DEMAND_DAYS
-        sellable = max(0.0, daily * max(days_left, 0) - consumed[key])
+        fc = fcs.get(key)
+        daily = fc["avg_daily"] if fc else 0.0
+        sellable = max(0.0, (sum(fc["daily"][:max(days_left, 0)]) if fc else 0.0) - consumed[key])
         sold_from_lot = min(qty, sellable)
         consumed[key] += sold_from_lot
         at_risk = math.floor(qty - sold_from_lot)

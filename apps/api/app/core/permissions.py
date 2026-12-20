@@ -36,6 +36,8 @@ Permission = Literal[
     "ai.read", "ai.write",
     # Rapports planifiés (envoi automatique par e-mail / WhatsApp)
     "reports.schedule",
+    # Alertes intelligentes : acquitter, réévaluer, régler les notifications
+    "alerts.manage",
     # Tableau de bord
     "exchange_rates.write",
 ]
@@ -49,7 +51,7 @@ _BASE_READ = {
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {
-        "reports.schedule",
+        "reports.schedule", "alerts.manage",
         "compliance.read", "compliance.write",
         "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
         "cash.read", "cash.write", "finance.read", "finance.write",
@@ -79,7 +81,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "exchange_rates.write",
     },
     "pharmacist": {
-        "reports.schedule",
+        "reports.schedule", "alerts.manage",
         "compliance.read", "compliance.write",
         "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
         "cash.read", "cash.write", "finance.read",
@@ -107,6 +109,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "exchange_rates.write",
     },
     "stock_manager": {
+        "alerts.manage",
         "medications.read", "medications.write",
         "products.read", "products.write",
         "suppliers.read", "suppliers.write",

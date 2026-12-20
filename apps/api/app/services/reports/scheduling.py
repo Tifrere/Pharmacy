@@ -10,14 +10,10 @@ from __future__ import annotations
 
 import logging
 import re
-import smtplib
-import ssl
 import threading
 from datetime import UTC, date, datetime, time, timedelta
-from email.message import EmailMessage
 from zoneinfo import ZoneInfo
 
-import httpx
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -27,6 +23,7 @@ from app.core.permissions import permissions_for_roles
 from app.models.report import ReportDelivery, ReportExecution, ReportSchedule
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.services import notify
 from app.services.reports import engine
 from app.services.reports.catalog import BY_CODE
 from app.services.reports.render import fmt_value
@@ -177,72 +174,16 @@ def _summary_text(ex: ReportExecution, tenant_name: str) -> str:
 
 
 def send_email(ex: ReportExecution, recipient: str, tenant_name: str) -> tuple[str, str | None, str | None]:
-    """Renvoie (statut, identifiant, erreur). Sans SMTP configuré : statut « demo »."""
-    if not settings.SMTP_HOST:
-        return "demo", None, None
-    msg = EmailMessage()
-    msg["Subject"] = f"[NEURYNEX] {ex.title} - {ex.summary.get('subtitle', '')}"[:200]
-    msg["From"] = settings.SMTP_FROM
-    msg["To"] = recipient
-    msg.set_content(_summary_text(ex, tenant_name))
-    maintype, _, subtype = (ex.content_type or "application/octet-stream").split(";")[0].partition("/")
-    msg.add_attachment(ex.content or b"", maintype=maintype, subtype=subtype, filename=ex.file_name)
-    try:
-        if settings.SMTP_SSL:
-            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30,
-                                      context=ssl.create_default_context())
-        else:
-            server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30)
-        with server:
-            if settings.SMTP_STARTTLS and not settings.SMTP_SSL:
-                server.starttls(context=ssl.create_default_context())
-            if settings.SMTP_USER:
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD or "")
-            server.send_message(msg)
-        return "sent", msg.get("Message-ID"), None
-    except (smtplib.SMTPException, OSError) as err:
-        return "failed", None, f"SMTP : {err}"[:500]
+    return notify.send_email(recipient, f"[NEURYNEX] {ex.title} - {ex.summary.get('subtitle', '')}",
+                             _summary_text(ex, tenant_name),
+                             (ex.file_name, ex.content or b"", ex.content_type or "application/octet-stream"))
 
 
 def send_whatsapp(db: Session, ex: ReportExecution, number: str, tenant_name: str) -> tuple[str, str | None, str | None]:
-    from app.models.whatsapp import WhatsappChannel
-    ch = db.scalar(select(WhatsappChannel).where(WhatsappChannel.is_active.is_(True)).limit(1))
-    if not ch or ch.provider == "demo":
-        return "demo", None, None
-    if ch.provider != "meta":
-        return "failed", None, f"Fournisseur WhatsApp « {ch.provider} » pas encore branché pour les rapports"
-    if not (settings.WHATSAPP_ACCESS_TOKEN and ch.external_id):
-        return "failed", None, "Canal Meta incomplet : jeton d'accès ou identifiant du numéro manquant"
-    base = f"{settings.WHATSAPP_GRAPH_URL}/{ch.external_id}"
-    auth = {"Authorization": f"Bearer {settings.WHATSAPP_ACCESS_TOKEN}"}
-    ctype = (ex.content_type or "application/octet-stream").split(";")[0]
-    try:
-        up = httpx.post(f"{base}/media", headers=auth, timeout=60,
-                        data={"messaging_product": "whatsapp", "type": ctype},
-                        files={"file": (ex.file_name, ex.content or b"", ctype)})
-        if up.status_code >= 400:
-            return "failed", None, f"Meta a refusé le fichier (HTTP {up.status_code}) : {up.text[:200]}"
-        media_id = up.json().get("id")
-        doc = {"id": media_id, "filename": ex.file_name}
-        if settings.WHATSAPP_REPORT_TEMPLATE:
-            payload = {"type": "template", "template": {
-                "name": settings.WHATSAPP_REPORT_TEMPLATE, "language": {"code": settings.WHATSAPP_REPORT_TEMPLATE_LANG},
-                "components": [
-                    {"type": "header", "parameters": [{"type": "document", "document": doc}]},
-                    {"type": "body", "parameters": [{"type": "text", "text": f"{ex.title} - {tenant_name}"[:200]}]},
-                ]}}
-        else:
-            payload = {"type": "document", "document": doc | {"caption": f"{ex.title} - {ex.summary.get('subtitle', '')}"[:900]}}
-        r = httpx.post(f"{base}/messages", headers=auth, timeout=30,
-                       json={"messaging_product": "whatsapp", "recipient_type": "individual",
-                             "to": number.lstrip("+"), **payload})
-        if r.status_code >= 400:
-            hint = "" if settings.WHATSAPP_REPORT_TEMPLATE else \
-                " (hors fenêtre de 24 h, WhatsApp exige un modèle approuvé : WHATSAPP_REPORT_TEMPLATE)"
-            return "failed", None, f"Meta a refusé l'envoi (HTTP {r.status_code}){hint} : {r.text[:200]}"
-        return "sent", (r.json().get("messages") or [{}])[0].get("id"), None
-    except httpx.HTTPError as err:
-        return "failed", None, f"WhatsApp : {err}"[:500]
+    return notify.send_whatsapp_document(
+        db, number, ex.file_name, ex.content or b"", ex.content_type or "application/octet-stream",
+        caption=f"{ex.title} - {ex.summary.get('subtitle', '')}", template=settings.WHATSAPP_REPORT_TEMPLATE,
+        template_text=f"{ex.title} - {tenant_name}")
 
 
 def deliver(db: Session, ex: ReportExecution, emails: list[str], numbers: list[str], tenant_name: str,
@@ -331,7 +272,7 @@ def process_due(now: datetime | None = None) -> int:
 
 
 class SchedulerThread(threading.Thread):
-    """Boucle intégrée à l'API : vérifie les échéances toutes les SCHEDULER_INTERVAL_SECONDS secondes."""
+    """Boucle intégrée à l'API : rapports planifiés arrivés à échéance et réévaluation des alertes."""
 
     def __init__(self) -> None:
         super().__init__(name="report-scheduler", daemon=True)
@@ -346,6 +287,11 @@ class SchedulerThread(threading.Thread):
                     log.info("Planificateur : %s rapport(s) envoyé(s)", n)
             except Exception:  # noqa: BLE001
                 log.exception("Planificateur : erreur de boucle")
+            try:
+                from app.services.alerts import evaluate_all_tenants
+                evaluate_all_tenants()   # chaque pharmacie au plus toutes les 15 minutes
+            except Exception:  # noqa: BLE001
+                log.exception("Alertes : erreur de boucle")
 
     def stop(self) -> None:
         self.stop_event.set()

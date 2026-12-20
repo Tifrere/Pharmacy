@@ -1,3 +1,4 @@
+from app.models.alert import Alert, AlertNotification, AlertSettings
 from app.models.audit import AuditLog
 from app.models.base import Base
 from app.models.batch import Batch
@@ -47,5 +48,5 @@ __all__ = [
     "AdverseEvent", "ExchangeRate", "CashSession", "CashMovement", "Expense",
     "ControlledSubstance", "ControlledSubstanceEvent",
     "WhatsappChannel", "WhatsappConversation", "WhatsappMessage", "WhatsappRequest",
-    "ReportExecution", "ReportSchedule", "ReportDelivery",
+    "ReportExecution", "ReportSchedule", "ReportDelivery", "Alert", "AlertSettings", "AlertNotification",
 ]

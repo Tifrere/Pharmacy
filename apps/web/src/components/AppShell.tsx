@@ -12,6 +12,7 @@ type Item = { label: string; href: string | null; count?: keyof Counts };
 const NAV: { section: string; items: Item[] }[] = [
   { section: "Pilotage", items: [
     { label: "Tableau de bord", href: "/dashboard" },
+    { label: "Alertes", href: "/alertes" },
     { label: "Rapports", href: "/reports" },
   ] },
   { section: "Référentiels", items: [
@@ -55,6 +56,7 @@ const NAV: { section: string; items: Item[] }[] = [
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [counts, setCounts] = useState<Counts | null>(null);
+  const [alerts, setAlerts] = useState<{ open: number; by_severity: Record<string, number> } | null>(null);
 
   useEffect(() => {
     if (!localStorage.getItem("access_token")) {
@@ -62,7 +64,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return;
     }
     apiFetch<Counts>("/api/v1/counts").then(setCounts).catch(() => {});
+    // Cloche : compteur des alertes ouvertes, rafraîchi chaque minute et après une action sur la page Alertes
+    const poll = () => apiFetch("/api/v1/alerts/summary").then(setAlerts).catch(() => {});
+    poll();
+    const t = window.setInterval(poll, 60_000);
+    window.addEventListener("nx-alerts-changed", poll);
+    return () => { window.clearInterval(t); window.removeEventListener("nx-alerts-changed", poll); };
   }, []);
+  const critical = alerts?.by_severity?.critical ?? 0;
 
   return (
     <div className="nx-app flex min-h-screen bg-nx-bg text-nx-ink">
@@ -72,6 +81,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             NEURYNEX <span className="text-nx-cyan">Pharmacy</span>
           </div>
           <div className="text-xs text-nx-mute">Pharmacy Management &amp; Intelligence</div>
+          {alerts && (
+            <Link href="/alertes" title="Alertes ouvertes"
+                  className={`mt-3 flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition hover:border-nx-cyan ${
+                    critical ? "border-nx-hot/50 bg-nx-hot/10 text-nx-hot" : alerts.open ? "border-nx-amber/40 text-nx-amber" : "border-nx-line text-nx-mute"}`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+              {alerts.open ? <span><b className="tabular-nums">{alerts.open}</b> alerte(s) ouverte(s){critical ? ` · ${critical} critique(s)` : ""}</span> : <span>Aucune alerte ouverte</span>}
+            </Link>
+          )}
         </div>
         <nav className="flex-1 space-y-4 text-sm">
           {NAV.map((g) => (

@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # Modèle WhatsApp approuvé (en-tête document) pour envoyer les rapports planifiés hors fenêtre de 24 h.
     WHATSAPP_REPORT_TEMPLATE: str | None = None
     WHATSAPP_REPORT_TEMPLATE_LANG: str = "fr"
+    # Modèle WhatsApp approuvé (une variable {{1}} dans le corps) pour les alertes hors fenêtre de 24 h.
+    WHATSAPP_ALERT_TEMPLATE: str | None = None
 
     # Rapports planifiés. Sans SMTP_HOST, les envois e-mail sont simulés (statut « démo »).
     SCHEDULER_ENABLED: bool = True    # boucle intégrée à l'API ; mettre false si un cron lance scripts.run_due_reports

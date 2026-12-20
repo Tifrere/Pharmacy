@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from app.core.config import settings
+from app.services import notify
 from app.services.reports import scheduling as sched
 from tests.conftest import *  # noqa
 from tests.test_cash_finance import _cashier
@@ -80,7 +81,7 @@ def test_schedule_lifecycle_and_delivery(client, registered, monkeypatch):
 
     monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.com")
     monkeypatch.setattr(settings, "SMTP_USER", "rapports")
-    monkeypatch.setattr(sched.smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(notify.smtplib, "SMTP", FakeSMTP)
 
     # La boucle exécute ce qui est arrivé à échéance, une seule fois, puis décale l'échéance
     later = datetime.now(UTC) + timedelta(days=1, hours=1)
@@ -96,7 +97,7 @@ def test_schedule_lifecycle_and_delivery(client, registered, monkeypatch):
     # Échec SMTP : enregistré, la boucle continue
     def broken(*a, **k):
         raise OSError("connexion refusée")
-    monkeypatch.setattr(sched.smtplib, "SMTP", broken)
+    monkeypatch.setattr(notify.smtplib, "SMTP", broken)
     client.post(f"/api/v1/reports/schedules/{s['id']}/run-now", headers=h)
     s3 = next(x for x in client.get("/api/v1/reports/schedules", headers=h).json() if x["id"] == s["id"])
     assert s3["last_status"] == "partial" and "connexion refusée" in s3["last_error"]
