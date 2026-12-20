@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Numeric, String, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, SoftDeleteMixin, TimestampMixin
@@ -50,6 +50,9 @@ class PosSale(Base, TimestampMixin, SoftDeleteMixin):
     offline_created: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sync_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     cash_session_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    # Vente faite hors ligne : date de synchronisation et remarques (prix changé, stock insuffisant…)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sync_warnings: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
 
     lines = relationship("PosSaleLine", back_populates="sale", cascade="all, delete-orphan")
     payments = relationship("PosPayment", back_populates="sale", cascade="all, delete-orphan")
@@ -83,6 +86,8 @@ class PosPayment(Base, TimestampMixin):
     method: Mapped[str] = mapped_column(String(32), nullable=False)  # cash|card|mobile|insurance
     amount: Mapped[float] = mapped_column(Numeric(14, 2), nullable=False)
     reference: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    provider: Mapped[str | None] = mapped_column(String(16), nullable=True)  # moncash|natcash (mobile)
+    mobile_payment_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     paid_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

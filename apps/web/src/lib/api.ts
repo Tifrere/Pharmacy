@@ -1,6 +1,6 @@
 import { getFreshToken, tryRefresh } from "./auth";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 type Opts = RequestInit & { skipAuth?: boolean };
 
@@ -44,6 +44,11 @@ export async function apiFetch<T = any>(path: string, opts: Opts = {}): Promise<
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+/** Vrai quand l'API n'a pas pu être jointe (coupure Internet, serveur éteint) : à distinguer d'un refus. */
+export function isNetworkError(e: unknown): boolean {
+  return !(e instanceof ApiError) && (e instanceof TypeError || (e instanceof Error && /fetch|network|réseau/i.test(e.message)));
 }
 
 export function logout() {

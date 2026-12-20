@@ -19,6 +19,7 @@ from app.api.v1 import (
     inventories,
     medications,
     patients,
+    payments,
     pharmacovigilance,
     pos,
     prescriptions,
@@ -72,3 +73,5 @@ api_router.include_router(whatsapp.router)
 api_router.include_router(alerts.router)
 api_router.include_router(intelligence.router)
 api_router.include_router(ai.router)
+api_router.include_router(payments.public_router)
+api_router.include_router(payments.router)

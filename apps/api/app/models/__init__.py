@@ -10,6 +10,7 @@ from app.models.exchange_rate import ExchangeRate
 from app.models.finance import CashMovement, CashSession, Expense
 from app.models.inventory import PhysicalInventory, PhysicalInventoryLine
 from app.models.medication import Medication
+from app.models.mobile_payment import MobilePayment
 from app.models.patient import Patient
 from app.models.pharmacovigilance import AdverseEvent
 from app.models.planning import FinanceScenario, ForecastOverride, ForecastSettings, StockPolicy
@@ -39,7 +40,7 @@ from app.models.whatsapp import (
 __all__ = [
     "FinanceScenario", "ForecastOverride", "ForecastSettings", "StockPolicy",
     "Base", "Tenant", "User", "UserInvitation", "AuditLog",
-    "Medication", "Product", "Patient", "Customer", "Supplier",
+    "Medication", "MobilePayment", "Product", "Patient", "Customer", "Supplier",
     "Warehouse", "WarehouseZone", "WarehouseLocation", "Batch", "StockItem", "StockMovement",
     "PurchaseOrder", "PurchaseOrderLine", "GoodsReceipt", "GoodsReceiptLine",
     "Transfer", "TransferLine", "PhysicalInventory", "PhysicalInventoryLine",

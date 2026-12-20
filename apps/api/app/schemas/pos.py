@@ -14,7 +14,9 @@ class PosLineIn(BaseModel):
 class PosPaymentIn(BaseModel):
     method: str = Field(pattern="^(cash|card|mobile|insurance)$")
     amount: float = Field(gt=0)
-    reference: str | None = None
+    reference: str | None = Field(None, max_length=128)
+    provider: str | None = Field(None, pattern="^(moncash|natcash)$")
+    mobile_payment_id: uuid.UUID | None = None   # paiement confirmé par l'opérateur (MonCash / NatCash)
 
 
 class PosSaleCreate(BaseModel):
@@ -50,6 +52,7 @@ class PosPaymentOut(BaseModel):
     method: str
     amount: float
     reference: str | None
+    provider: str | None = None
     paid_at: datetime
 
 
@@ -70,5 +73,33 @@ class PosSaleOut(BaseModel):
     offline_created: bool
     sync_id: uuid.UUID | None
     cash_session_id: uuid.UUID | None = None
+    synced_at: datetime | None = None
+    sync_warnings: list[str] = []
     lines: list[PosSaleLineOut]
     payments: list[PosPaymentOut]
+
+
+# ---------------------------------------------------------------- caisse hors ligne
+
+class OfflineLineIn(BaseModel):
+    item_type: str = Field(pattern="^(medication|product)$")
+    item_id: uuid.UUID
+    quantity: float = Field(gt=0)
+    unit_price: float = Field(ge=0)       # prix affiché hors ligne, payé par le client
+    tax_rate: float = Field(0, ge=0, le=100)
+    discount: float = Field(0, ge=0)      # promotion appliquée hors ligne (montant de la ligne)
+
+
+class OfflineSaleIn(BaseModel):
+    sync_id: uuid.UUID
+    sale_number: str = Field(pattern=r"^[A-Z0-9-]{6,32}$")
+    sold_at: datetime
+    warehouse_id: uuid.UUID
+    cash_session_id: uuid.UUID | None = None
+    lines: list[OfflineLineIn] = Field(min_length=1, max_length=200)
+    payments: list[PosPaymentIn] = Field(min_length=1, max_length=5)
+    discount: float = Field(0, ge=0)
+
+
+class SyncIn(BaseModel):
+    sales: list[OfflineSaleIn] = Field(max_length=500)

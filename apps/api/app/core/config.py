@@ -51,5 +51,21 @@ class Settings(BaseSettings):
     SMTP_STARTTLS: bool = True
     SMTP_SSL: bool = False
 
+    # Paiements mobiles à la caisse. Sans identifiants marchands : mode démonstration (aucun appel externe).
+    # MonCash (Digicel) : client_id et secret du portail business, MONCASH_MODE = sandbox | live.
+    MONCASH_CLIENT_ID: str | None = None
+    MONCASH_CLIENT_SECRET: str | None = None
+    MONCASH_MODE: str = "sandbox"
+    # NatCash (Natcom) : identifiants fournis par Natcom à la signature du contrat marchand.
+    NATCASH_PARTNER_CODE: str | None = None
+    NATCASH_PRIVATE_KEY: str | None = None
+    NATCASH_FUNCTION_CODE: str | None = None
+    NATCASH_USERNAME: str | None = None
+    NATCASH_PASSWORD: str | None = None
+    NATCASH_MODE: str = "sandbox"
+    # Adresse publique de l'API (retour NatCash, page de retour MonCash), ex. https://api.mapharmacie.ht
+    PUBLIC_API_URL: str | None = None
+    MOBILE_PAYMENT_TIMEOUT_MINUTES: int = 10
+
 
 settings = Settings()
