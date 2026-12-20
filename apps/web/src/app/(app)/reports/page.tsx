@@ -13,6 +13,7 @@ type Param = { name: string; label: string; kind: string; required: boolean; def
 type Report = {
   code: string; title: string; category: string; category_label: string; frequency: string; audience: string;
   description: string; formats: string[]; permission: string; allowed: boolean; available: boolean; params: Param[];
+  schedulable?: boolean;
 };
 type Catalog = { categories: Record<string, string>; reports: Report[] };
 type Col = { key: string; label: string; kind: string; align: string | null };
@@ -144,7 +145,7 @@ export default function ReportsPage() {
             <div className="text-[11px] uppercase tracking-[0.2em] text-nx-cyan">Pilotage</div>
             <h1 className="text-3xl font-semibold tracking-tight">Rapports</h1>
             <p className="text-sm text-nx-mute">
-              {counts.available} rapports disponibles · {counts.planned} prévus · PDF, Excel, CSV et JSON, archivés dans l&apos;historique
+              {counts.available} rapports disponibles{counts.planned ? ` · ${counts.planned} prévus` : ""} · PDF, Excel, CSV et JSON, archivés dans l&apos;historique
             </p>
           </div>
           <div className="flex gap-2 text-sm">
@@ -164,9 +165,11 @@ export default function ReportsPage() {
           ))}
           <input className="ml-auto w-56 rounded border border-nx-line bg-nx-panel2 px-3 py-1.5 text-sm focus:border-nx-cyan focus:outline-none"
             placeholder="Rechercher un rapport…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <label className="flex items-center gap-2 text-sm text-nx-mute">
-            <input type="checkbox" checked={showPlanned} onChange={(e) => setShowPlanned(e.target.checked)} /> Afficher les rapports prévus
-          </label>
+          {counts.planned > 0 && (
+            <label className="flex items-center gap-2 text-sm text-nx-mute">
+              <input type="checkbox" checked={showPlanned} onChange={(e) => setShowPlanned(e.target.checked)} /> Afficher les rapports prévus
+            </label>
+          )}
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -240,7 +243,44 @@ function HistoryTable({ rows, onError, showTitle }: { rows: Execution[]; onError
   );
 }
 
+type Opt = { value: string; label: string };
+
+/** Recherche d'un lot ou d'un patient : saisie libre puis choix dans la liste des résultats. */
+function EntityPicker({ kind, value, onChange }: { kind: "batch" | "patient"; value: any; onChange: (v: any) => void }) {
+  const [q, setQ] = useState("");
+  const [opts, setOpts] = useState<Opt[]>([]);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    const term = q.trim();
+    const timer = setTimeout(() => {
+      setLoading(true);
+      const url = kind === "batch"
+        ? `/api/v1/batches?size=30${term ? `&q=${encodeURIComponent(term)}` : "&sort=expiry_date"}`
+        : `/api/v1/patients?size=30${term ? `&q=${encodeURIComponent(term)}` : ""}`;
+      apiFetch<{ items: any[] }>(url)
+        .then((r) => setOpts(r.items.map((it) => kind === "batch"
+          ? { value: it.id, label: `${it.lot_number} · ${it.item_name ?? "Article"} · exp. ${new Date(it.expiry_date + "T12:00:00").toLocaleDateString("fr-FR")}${it.status === "recalled" ? " · RAPPELÉ" : ""}` }
+          : { value: it.id, label: `${it.last_name} ${it.first_name}${it.dob ? ` · né(e) le ${new Date(it.dob + "T12:00:00").toLocaleDateString("fr-FR")}` : ""}${it.phone ? ` · ${it.phone}` : ""}` })))
+        .catch(() => setOpts([]))
+        .finally(() => setLoading(false));
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [q, kind]);
+  return (
+    <div className="space-y-1">
+      <input className={input} placeholder={kind === "batch" ? "N° de lot, article, fournisseur…" : "Nom, téléphone, e-mail…"}
+        value={q} onChange={(e) => setQ(e.target.value)} aria-label={kind === "batch" ? "Rechercher un lot" : "Rechercher un patient"} />
+      <select className={input} value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}
+        aria-label={kind === "batch" ? "Lot" : "Patient"}>
+        <option value="">{loading ? "Recherche…" : opts.length ? "Choisir…" : "Aucun résultat"}</option>
+        {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
 function ParamInput({ p, value, onChange, options }: { p: Param; value: any; onChange: (v: any) => void; options: Record<string, { value: string; label: string }[]> }) {
+  if (p.kind === "batch" || p.kind === "patient") return <EntityPicker kind={p.kind} value={value} onChange={onChange} />;
   if (p.kind === "warehouse" || p.kind === "cash_session") {
     const opts = options[p.kind] ?? [];
     return (
@@ -281,7 +321,9 @@ function ReportPanel({ report, schedOptions, onClose, onRun }: { report: Report;
 
   useEffect(() => {
     loadHistory();
-    runPreview(Object.fromEntries(report.params.map((p) => [p.name, p.default])));
+    if (report.params.every((p) => !p.required || p.default != null)) {
+      runPreview(Object.fromEntries(report.params.map((p) => [p.name, p.default])));
+    }
     if (report.params.some((p) => p.kind === "warehouse")) {
       apiFetch<{ items: { id: string; name: string }[] }>("/api/v1/warehouses?size=200")
         .then((r) => setOptions((o) => ({ ...o, warehouse: r.items.map((w) => ({ value: w.id, label: w.name })) }))).catch(() => {});
@@ -296,6 +338,14 @@ function ReportPanel({ report, schedOptions, onClose, onRun }: { report: Report;
         }))).catch(() => {});
     }
   }, [report, loadHistory, runPreview]);
+
+  const missing = report.params.some((p) => p.required && !values[p.name]);
+  const requiredKey = report.params.filter((p) => p.required).map((p) => values[p.name] ?? "").join("|");
+  useEffect(() => {
+    // Rapport sur un lot ou un patient : l'aperçu se calcule dès que le choix est fait
+    if (requiredKey && !report.params.some((p) => p.required && !values[p.name])) runPreview(values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requiredKey]);
 
   async function generate(format: string) {
     setBusy(format); setErr(null);
@@ -325,13 +375,13 @@ function ReportPanel({ report, schedOptions, onClose, onRun }: { report: Report;
               <div className="mt-1"><ParamInput p={p} value={values[p.name]} options={options} onChange={(v) => setValues((s) => ({ ...s, [p.name]: v }))} /></div>
             </label>
           ))}
-          <button className={btn} disabled={!!busy} onClick={() => runPreview(values)}>{busy === "preview" ? "Calcul…" : "Actualiser l'aperçu"}</button>
+          <button className={btn} disabled={!!busy || missing} onClick={() => runPreview(values)}>{busy === "preview" ? "Calcul…" : "Actualiser l'aperçu"}</button>
           <div className="ml-auto flex gap-2">
-            {schedOptions?.can_schedule && (
+            {schedOptions?.can_schedule && report.schedulable !== false && (
               <button className={btn} onClick={() => setPlanning((v) => !v)}>{planning ? "Masquer la planification" : "Planifier l'envoi…"}</button>
             )}
             {report.formats.map((f) => (
-              <button key={f} className={f === "pdf" ? btnMain : btn} disabled={!!busy} onClick={() => generate(f)}>
+              <button key={f} className={f === "pdf" ? btnMain : btn} disabled={!!busy || missing} onClick={() => generate(f)}>
                 {busy === f ? "Génération…" : `${FORMAT_LABEL[f]} ↓`}
               </button>
             ))}
@@ -345,7 +395,12 @@ function ReportPanel({ report, schedOptions, onClose, onRun }: { report: Report;
           )}
           {notice && <div className="rounded border border-nx-ok/40 bg-nx-ok/10 p-3 text-sm text-nx-ok">{notice}</div>}
           {err && <div className="rounded border border-nx-hot/50 bg-nx-hot/10 p-3 text-sm text-nx-hot">{err}</div>}
-          {!preview && !err && <p className="text-sm text-nx-mute">Calcul de l&apos;aperçu…</p>}
+          {!preview && !err && missing && (
+            <p className="text-sm text-nx-mute">
+              Choisissez {report.params.filter((p) => p.required && !values[p.name]).map((p) => p.label.toLowerCase()).join(" et ")} pour afficher l&apos;aperçu.
+            </p>
+          )}
+          {!preview && !err && !missing && <p className="text-sm text-nx-mute">Calcul de l&apos;aperçu…</p>}
           {preview && <Preview r={preview} />}
           <section>
             <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-nx-mute">Historique de ce rapport</h3>

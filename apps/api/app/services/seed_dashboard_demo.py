@@ -14,7 +14,7 @@ import sys
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
@@ -55,6 +55,7 @@ PRODUCTS = [
     ("SAV-ANT", "Savon antiseptique", 150, 70, 4),
     ("COUCH-M", "Couches bébé taille M (x20)", 1250, 820, 1),
 ]
+PRESCRIBERS = ["Dr Jean-Baptiste", "Dr Pierre-Louis", "Dr Toussaint", "Dr Célestin"]
 PAYMENTS = [("cash", 0.55), ("mobile", 0.30), ("card", 0.10), ("insurance", 0.05)]
 
 
@@ -65,12 +66,15 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
 
     db.add(ExchangeRate(tenant_id=tenant_id, rate_date=today, htg_per_usd=131.5, source="BRH"))
 
-    db.add(WhatsappChannel(tenant_id=tenant_id, provider="demo", ai_mode="auto", is_active=True, pharmacy_info=(
+    channel = WhatsappChannel(tenant_id=tenant_id, provider="demo", ai_mode="auto", is_active=True, pharmacy_info=(
         "Officine centrale, rue Grégoire, Pétion-Ville. Ouvert du lundi au samedi de 8 h à 20 h, "
-        "le dimanche de 9 h à 13 h. Livraison à Pétion-Ville et Delmas (250 HTG).")))
+        "le dimanche de 9 h à 13 h. Livraison à Pétion-Ville et Delmas (250 HTG)."))
+    db.add(channel)
+    admin_id = db.scalar(select(User.id).where(User.tenant_id == tenant_id).limit(1))
     # Deuxième utilisateur : pharmacien, témoin possible des régularisations du registre (Conformité)
-    db.add(User(tenant_id=tenant_id, email="pharmacien.demo@example.com", password_hash=hash_password("demo12345"),
-                full_name="Pharmacienne Démo", roles=["pharmacist"]))
+    pharmacist = User(tenant_id=tenant_id, email="pharmacien.demo@example.com", password_hash=hash_password("demo12345"),
+                      full_name="Pharmacienne Démo", roles=["pharmacist"])
+    db.add(pharmacist); db.flush()
 
     whs = []
     for code, name, wtype in (("OFF", "Officine centrale · Pétion-Ville", "main"),
@@ -198,12 +202,14 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
                 continue
             t, iid, bid, price, cost, per_day, ctrl = rnd.choice(catalog[:12])
             rx = Prescription(tenant_id=tenant_id, patient_id=patient.id, issued_date=d, status="dispensed",
-                              created_at=when)
+                              created_at=when - timedelta(minutes=20), prescriber_name=rnd.choice(PRESCRIBERS),
+                              validated_by=pharmacist.id, validated_at=when - timedelta(minutes=10))
             db.add(rx); db.flush()
             q = rnd.choice([1, 2])
             ins = round(price * q * rnd.choice([0, 0, 0.5, 0.8]), 2)
             disp = Dispensing(tenant_id=tenant_id, prescription_id=rx.id, patient_id=patient.id,
                               warehouse_id=officine[0].id, dispensed_at=when, total_amount=price * q,
+                              dispensed_by=pharmacist.id,
                               insurance_covered=ins, patient_paid=price * q - ins)
             db.add(disp); db.flush()
             db.add(DispensingLine(dispensing_id=disp.id, item_type=t, item_id=iid, batch_id=bid, quantity=q,
@@ -211,17 +217,153 @@ def seed_dashboard_demo(db: Session, tenant_id: uuid.UUID, days: int = 90, seed:
             if ctrl:
                 db.add(ControlledRegister(tenant_id=tenant_id, medication_id=iid, batch_id=bid, direction="out",
                                           quantity=q, dispensing_id=disp.id, prescription_id=rx.id,
-                                          performed_at=when, witness_by=None if back == 0 else uuid.uuid4()))
+                                          performed_at=when, performed_by=pharmacist.id,
+                                          patient_id=patient.id))
 
     for status in ("received", "received", "validated", "partially_dispensed", "received"):
         db.add(Prescription(tenant_id=tenant_id, patient_id=patient.id, issued_date=today, status=status))
 
     _seed_cash_and_expenses(db, tenant_id, officine[0].id, today, now, days, rnd)
 
-    sup = suppliers[0]
+    _seed_report_samples(db, tenant_id, today, now, catalog, suppliers, officine, depot, patient, channel,
+                         admin_id, pharmacist.id, rnd)
+
+
+def _seed_report_samples(db: Session, tenant_id, today, now, catalog, suppliers, officine, depot, patient, channel,
+                         admin_id, pharmacist_id, rnd) -> None:
+    """Quelques données pour que chaque rapport du catalogue ait un contenu en démonstration."""
+    from app.models.inventory import PhysicalInventory, PhysicalInventoryLine
+    from app.models.pharmacovigilance import AdverseEvent
+    from app.models.return_disposal import Disposal
+    from app.models.safety import Allergy, SafetyCheck
+    from app.models.transfer import Transfer, TransferLine
+    from app.models.whatsapp import WhatsappConversation, WhatsappMessage, WhatsappRequest
+
+    # Commandes récentes, avec lignes : une partielle, une reçue avec un écart de prix
     for n, status in enumerate(("draft", "sent", "sent", "partial", "received")):
-        db.add(PurchaseOrder(tenant_id=tenant_id, supplier_id=sup.id, order_number=f"BC-{1001 + n}",
-                             status=status, order_date=today - timedelta(days=n * 3)))
+        sp = suppliers[n % len(suppliers)]
+        po = PurchaseOrder(tenant_id=tenant_id, supplier_id=sp.id, order_number=f"BC-{1001 + n}", status=status,
+                           order_date=today - timedelta(days=4 + n * 3), expected_date=today - timedelta(days=n))
+        db.add(po); db.flush()
+        total = 0.0
+        gr = None
+        if status in ("partial", "received"):
+            gr = GoodsReceipt(tenant_id=tenant_id, purchase_order_id=po.id, warehouse_id=depot[0].id,
+                              received_at=po.order_date + timedelta(days=2 + n))
+            db.add(gr); db.flush()
+        for t, iid, bid, _price, cost, per_day, ctrl in catalog[n:n + 3]:
+            if ctrl:
+                continue
+            qty = per_day * 30
+            got = qty if status == "received" else qty // 2 if status == "partial" else 0
+            pol = PurchaseOrderLine(purchase_order_id=po.id, item_type=t, item_id=iid, quantity_ordered=qty,
+                                    quantity_received=got, unit_cost=cost)
+            db.add(pol); db.flush()
+            total += qty * cost
+            if gr and got:
+                db.add(GoodsReceiptLine(receipt_id=gr.id, purchase_order_line_id=pol.id, item_type=t, item_id=iid,
+                                        batch_id=bid, quantity_received=got,
+                                        unit_cost=cost * 1.08 if status == "received" else cost))
+        po.total_amount = total
+
+    # Transferts du dépôt vers l'officine : un reçu avec un manquant, un en transit
+    para, amox = catalog[0], catalog[1]
+    tr = Transfer(tenant_id=tenant_id, type="inter_facility", from_warehouse_id=depot[0].id,
+                  to_warehouse_id=officine[0].id, status="received", requested_by=admin_id,
+                  shipped_at=now - timedelta(days=6), received_at=now - timedelta(days=5),
+                  created_at=now - timedelta(days=7))
+    db.add(tr); db.flush()
+    db.add(TransferLine(transfer_id=tr.id, item_type="medication", item_id=para[1], batch_id=para[2],
+                        quantity=120, quantity_received=118))
+    db.add(TransferLine(transfer_id=tr.id, item_type="medication", item_id=amox[1], batch_id=amox[2],
+                        quantity=60, quantity_received=60))
+    tr2 = Transfer(tenant_id=tenant_id, type="inter_facility", from_warehouse_id=depot[0].id,
+                   to_warehouse_id=officine[0].id, status="in_transit", requested_by=admin_id,
+                   shipped_at=now - timedelta(days=4), created_at=now - timedelta(days=4, hours=2))
+    db.add(tr2); db.flush()
+    db.add(TransferLine(transfer_id=tr2.id, item_type="medication", item_id=catalog[2][1], batch_id=catalog[2][2],
+                        quantity=90))
+
+    # Inventaire validé de l'officine avec quelques écarts
+    inv = PhysicalInventory(tenant_id=tenant_id, warehouse_id=officine[0].id, status="validated",
+                            started_at=now - timedelta(days=10, hours=3), validated_at=now - timedelta(days=10),
+                            validated_by=pharmacist_id)
+    db.add(inv); db.flush()
+    for (t, iid, bid, *_), theo, counted in zip(catalog[:6], (80, 40, 55, 30, 20, 12), (78, 40, 55, 31, 17, 12), strict=True):
+        db.add(PhysicalInventoryLine(inventory_id=inv.id, location_id=officine[1].id, item_type=t, item_id=iid,
+                                     batch_id=bid, theoretical_qty=theo, counted_qty=counted, variance=counted - theo))
+
+    # Destruction de produits abîmés
+    db.add(Disposal(tenant_id=tenant_id, batch_id=catalog[4][2], warehouse_id=officine[0].id, quantity=3,
+                    reason="Emballage endommagé", method="Incinération (prestataire agréé)",
+                    disposed_at=now - timedelta(days=3), disposed_by=pharmacist_id, witness_by=admin_id))
+
+    # Pharmacovigilance, allergie et contrôles de sécurité
+    tram = next(c for c in catalog if c[6] and c[5] == 1 and c[3] == 500)
+    db.add(AdverseEvent(tenant_id=tenant_id, patient_id=patient.id, medication_id=amox[1], batch_id=amox[2],
+                        description="Éruption cutanée deux jours après le début du traitement.", severity="moderate",
+                        reported_at=now - timedelta(days=8), reported_by=pharmacist_id, status="submitted",
+                        regulatory_ref="DPM-PV-2026-0142"))
+    db.add(AdverseEvent(tenant_id=tenant_id, patient_id=patient.id, medication_id=tram[1], batch_id=tram[2],
+                        description="Somnolence importante et nausées.", severity="severe",
+                        reported_at=now - timedelta(days=2), reported_by=pharmacist_id, status="draft"))
+    db.add(Allergy(tenant_id=tenant_id, patient_id=patient.id, allergen="Pénicillines", reaction="Urticaire",
+                   severity="moderate"))
+    recent = db.execute(select(Dispensing.id, Dispensing.dispensed_at, DispensingLine.item_id)
+                        .join(DispensingLine, DispensingLine.dispensing_id == Dispensing.id)
+                        .where(Dispensing.tenant_id == tenant_id, Dispensing.dispensed_at >= now - timedelta(days=20))
+                        ).all()
+    for did, at, iid in recent:
+        if iid == amox[1]:
+            db.add(SafetyCheck(tenant_id=tenant_id, dispensing_id=did, check_type="allergy", result="warn",
+                               details={"medication_id": str(iid), "medication_name": "Amoxicilline",
+                                        "allergen": "Pénicillines", "reaction": "Urticaire", "severity": "moderate"},
+                               acknowledged_by=pharmacist_id, acknowledged_at=at, created_at=at,
+                               note="Allergie ancienne, prescripteur joint par téléphone"))
+        elif iid == tram[1]:
+            db.add(SafetyCheck(tenant_id=tenant_id, dispensing_id=did, check_type="controlled", result="warn",
+                               details={"medication_id": str(iid), "name": "Tramadol", "requires_prescription": True},
+                               acknowledged_by=pharmacist_id, acknowledged_at=at, created_at=at))
+        else:
+            db.add(SafetyCheck(tenant_id=tenant_id, dispensing_id=did, check_type="allergy", result="pass",
+                               details={}, created_at=at))
+
+    # WhatsApp : une conversation traitée par l'assistant, une transférée au pharmacien
+    for k, (name, phone, status, reason, lines) in enumerate((
+        ("Jacqueline", "+50937001122", "ai", None,
+         [("in", "customer", "Bonjou, èske nou gen Paracétamol 500 ?"),
+          ("out", "ai", "Bonjou ! Wi, nou genyen Paracétamol 500 mg. Ou ka pase chèche l jodi a.")]),
+        ("Ricardo", "+50938004455", "human", "Demande de renouvellement d'un médicament sur ordonnance",
+         [("in", "customer", "Je voudrais renouveler mon ordonnance de Tramadol."),
+          ("out", "ai", "Je transmets votre demande au pharmacien, qui vous répondra rapidement."),
+          ("out", "staff", "Bonjour, merci de passer avec votre ordonnance originale.")]),
+    )):
+        start = now - timedelta(hours=5 - k * 2)
+        conv = WhatsappConversation(tenant_id=tenant_id, channel_id=channel.id, wa_phone=phone, contact_name=name,
+                                    status=status, handoff_reason=reason, last_message_at=start)
+        db.add(conv); db.flush()
+        for j, (direction, author, body) in enumerate(lines):
+            db.add(WhatsappMessage(tenant_id=tenant_id, conversation_id=conv.id, direction=direction, author=author,
+                                   body=body, status="received" if direction == "in" else "sent",
+                                   created_at=start + timedelta(minutes=j * 3)))
+        conv.last_message_at = start + timedelta(minutes=(len(lines) - 1) * 3)
+        if status == "human":
+            db.add(WhatsappRequest(tenant_id=tenant_id, conversation_id=conv.id, kind="renewal",
+                                   items=[{"name": "Tramadol 50 mg", "quantity": 1}], needs_prescription=True))
+
+    # Registre des réglementés : écriture d'ouverture (stock initial), avec témoin
+    db.flush()
+    for _t, iid, bid, *_rest, ctrl in catalog:
+        if not ctrl:
+            continue
+        on_hand = float(db.scalar(select(func.coalesce(func.sum(StockItem.quantity), 0))
+                                  .where(StockItem.batch_id == bid)) or 0)
+        out = float(db.scalar(select(func.coalesce(func.sum(ControlledRegister.quantity), 0))
+                              .where(ControlledRegister.batch_id == bid, ControlledRegister.direction == "out")) or 0)
+        db.add(ControlledRegister(tenant_id=tenant_id, medication_id=iid, batch_id=bid, direction="in",
+                                  quantity=on_hand + out, performed_by=admin_id, witness_by=pharmacist_id,
+                                  performed_at=_day_start(today - timedelta(days=95)),
+                                  notes="Régularisation : ouverture du registre (stock initial, démonstration)"))
     db.flush()
 
 

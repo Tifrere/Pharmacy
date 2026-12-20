@@ -142,6 +142,8 @@ def list_schedules(db: Session = Depends(tenant_db), user: User = Depends(get_cu
 def create_schedule(payload: ScheduleIn, db: Session = Depends(tenant_db), user: User = Depends(get_current_user)):
     defn = _check_schedule_rights(user, payload.report_code)
     try:
+        if not engine.schedulable(defn):
+            raise sched.ScheduleError("Ce rapport porte sur un lot ou un patient précis : il se lance à la demande")
         if payload.format not in defn.formats:
             raise sched.ScheduleError(f"Format {payload.format} non proposé pour ce rapport")
         if sched.needs_period(defn) and payload.period not in sched.PERIODS:

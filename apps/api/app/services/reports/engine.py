@@ -84,7 +84,7 @@ class ReportResult:
 class Param:
     name: str
     label: str
-    kind: str  # date|date_from|date_to|warehouse|cash_session|int
+    kind: str  # date|date_from|date_to|warehouse|cash_session|batch|patient|int
     required: bool = False
     default: Any = None
     min: int | None = None
@@ -113,6 +113,7 @@ class ReportDefinition:
             "audience": self.audience, "description": self.description, "formats": self.formats,
             "permission": self.permission, "allowed": self.permission in perms,
             "available": self.available,
+            "schedulable": schedulable(self),
             "params": [asdict(p) | {"default": _default_value(p)} for p in self.params],
         }
 
@@ -149,7 +150,7 @@ def parse_params(defn: ReportDefinition, raw: dict | None) -> dict:
                 v = int(v)
                 if (p.min is not None and v < p.min) or (p.max is not None and v > p.max):
                     raise ReportError(f"{p.label} : valeur entre {p.min} et {p.max}")
-            elif p.kind in ("warehouse", "cash_session"):
+            elif p.kind in ("warehouse", "cash_session", "batch", "patient"):
                 import uuid
                 v = uuid.UUID(str(v))
         except ReportError:
@@ -176,6 +177,14 @@ def build(db: Session, defn: ReportDefinition, tenant, params: dict) -> ReportRe
     if not defn.available or defn.builder is None:
         raise ReportError("Ce rapport n'est pas encore disponible")
     return defn.builder(db, tenant, params)
+
+
+ON_DEMAND_KINDS = ("batch", "patient")
+
+
+def schedulable(defn: ReportDefinition) -> bool:
+    """Un rapport sur un lot ou un patient précis se lance à la demande, jamais en envoi planifié."""
+    return not any(p.kind in ON_DEMAND_KINDS for p in defn.params)
 
 
 def file_name(defn: ReportDefinition, params: dict, fmt: str) -> str:

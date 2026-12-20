@@ -41,10 +41,9 @@ def test_catalog_and_rights(client, registered):
     for code in ("daily_sales", "z_report", "executive_summary", "stock_valuation", "network_performance",
                  "stockouts", "expiring", "finance_period", "controlled_register", "ai_forecast", "audit_log"):
         assert codes[code]["available"] and codes[code]["allowed"], code
-    assert not codes["procurement"]["available"]            # prévu, pas encore livré
     assert set(cat["categories"]) == {"operational", "management", "strategic", "compliance"}
-    r = client.post("/api/v1/reports/procurement/run", headers=h, json={"format": "pdf"})
-    assert r.status_code == 400
+    r = client.post("/api/v1/reports/procurement/run", headers=h, json={"format": "docx"})
+    assert r.status_code in (400, 422)
     assert client.post("/api/v1/reports/nope/run", headers=h, json={}).status_code == 404
 
     hc = _cashier(client, h)

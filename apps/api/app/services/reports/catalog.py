@@ -12,11 +12,15 @@ from app.models.audit import AuditLog
 from app.models.user import User
 from app.services.dashboard_service import _day_start
 from app.services.reports import builders as b
+from app.services.reports import extra as x
 from app.services.reports.engine import Column, Kpi, Param, ReportDefinition, ReportResult, Section
 
 ALL = ["pdf", "xlsx", "csv", "json"]
 PERIOD = [Param("date_from", "Du", "date_from"), Param("date_to", "Au", "date_to")]
 WAREHOUSE = Param("warehouse_id", "Pharmacie / entrepôt", "warehouse")
+DAY = [Param("date", "Journée", "date"), WAREHOUSE]
+TODAY_PERIOD = [Param("date_from", "Du", "date_from", default=0), Param("date_to", "Au", "date_to")]
+YEAR = [Param("date_from", "Du", "date_from", default=364), Param("date_to", "Au", "date_to")]
 
 
 # ---------------------------------------------------------------- rapports existants raccordés
@@ -226,10 +230,10 @@ REPORTS: list[ReportDefinition] = [
        expiring, [Param("horizon_days", "Horizon (jours)", "int", default=90, min=0, max=365), WAREHOUSE]),
     _d("dispensing_daily", "Délivrance d'ordonnances", "operational", "Quotidien", "Pharmacien, auditeur",
        "Ordonnances reçues, validées, délivrées, rejetées ; substitutions ; contrôles de sécurité ; réglementés.",
-       "dispensings.read", available=False),
+       "dispensings.read", x.dispensing_daily, DAY),
     _d("whatsapp_daily", "Activité WhatsApp", "operational", "Quotidien", "Responsable e-commerce, pharmacien",
        "Conversations, messages, demandes créées, transferts au pharmacien, taux de réponse automatique.",
-       "whatsapp.read", available=False),
+       "whatsapp.read", x.whatsapp_daily, TODAY_PERIOD),
     # Gestion
     _d("finance_period", "Chiffre d'affaires et résultat", "management", "Hebdomadaire / mensuel",
        "Direction, comptable", "CA par jour, encaissements par mode, marge brute, dépenses par catégorie, "
@@ -243,12 +247,12 @@ REPORTS: list[ReportDefinition] = [
        "prescripteurs, témoins, soldes.", "controlled.read", controlled_register, PERIOD),
     _d("procurement", "Achats et fournisseurs", "management", "Mensuel", "Acheteur, direction",
        "Commandes par statut, délais de livraison, réceptions partielles, top fournisseurs, écarts de prix.",
-       "procurement.read", available=False),
+       "procurement.read", x.procurement, PERIOD),
     _d("transfers", "Transferts entre établissements", "management", "Mensuel", "Superviseur réseau, auditeur",
-       "Transferts par statut, écarts à la réception, réglementés transférés.", "transfers.read", available=False),
+       "Transferts par statut, écarts à la réception, réglementés transférés.", "transfers.read", x.transfers, PERIOD),
     _d("inventory_discrepancies", "Écarts d'inventaire", "management", "Par inventaire + mensuel",
        "Superviseur, auditeur", "Valeur théorique et comptée, écarts, top 10 des écarts, validateur.",
-       "inventories.read", available=False),
+       "inventories.read", x.inventory_discrepancies, [*PERIOD, WAREHOUSE]),
     # Stratégiques
     _d("executive_summary", "Synthèse de direction", "strategic", "Mensuel / trimestriel", "Direction, actionnaires",
        "CA, marge, croissance, top 5 articles, patients et fournisseurs, santé du stock, alertes, prévisions IA.",
@@ -260,24 +264,26 @@ REPORTS: list[ReportDefinition] = [
        "Réapprovisionnement suggéré, lots à risque de péremption, anomalies.", "ai.read", ai_forecast),
     _d("growth_trends", "Croissance et tendances", "strategic", "Trimestriel", "Direction, marketing",
        "CA mensuel, saisonnalité, patients nouveaux et récurrents, produits en croissance ou en déclin.",
-       "finance.read", available=False),
+       "finance.read", x.growth_trends, YEAR),
     _d("pharmacovigilance", "Pharmacovigilance", "strategic", "Trimestriel", "Pharmacien, autorité de santé",
        "Effets indésirables déclarés, gravité, délais, transmission aux autorités.", "pharmacovigilance.read",
-       available=False),
+       x.pharmacovigilance, PERIOD),
     _d("safety_checks", "Sécurité médicamenteuse", "strategic", "Trimestriel", "Pharmacien, qualité",
        "Alertes allergies et interactions, bloquantes ou non, taux de passage outre.", "safety.read",
-       available=False),
+       x.safety_checks, PERIOD),
     # Conformité
     _d("audit_log", "Journal d'audit", "compliance", "À la demande + mensuel", "Auditeur, autorité",
        "Toutes les actions enregistrées : qui, quand, quoi.", "compliance.read", audit_log, PERIOD),
     _d("recall_impact", "Rappel de lot", "compliance", "Urgence", "Pharmacien, autorité de santé",
        "Pour un lot rappelé : stock restant, quantités vendues ou délivrées, patients et prescripteurs.",
-       "batches.read", available=False),
+       "compliance.read", x.recall_impact,
+       [Param("batch_id", "Lot rappelé", "batch", required=True)]),
     _d("disposals", "Destructions de médicaments", "compliance", "Mensuel", "Pharmacien, autorité",
-       "Lots détruits, quantités, motif, méthode, témoin, valeur.", "returns.read", available=False),
+       "Lots détruits, quantités, motif, méthode, témoin, valeur.", "returns.read", x.disposals, [*PERIOD, WAREHOUSE]),
     _d("patient_data_export", "Export des données d'un patient", "compliance", "À la demande", "Patient, DPO",
-       "Toutes les données d'un patient dans un format lisible et portable.", "patients.read", available=False),
+       "Toutes les données d'un patient dans un format lisible et portable.", "compliance.read", x.patient_data_export,
+       [Param("patient_id", "Patient", "patient", required=True)]),
     _d("data_integrity", "Intégrité des registres", "compliance", "Mensuel", "Auditeur",
-       "Contrôle des registres immuables et anomalies détectées.", "compliance.read", available=False),
+       "Contrôle des registres immuables et anomalies détectées.", "compliance.read", x.data_integrity, PERIOD),
 ]
 BY_CODE = {r.code: r for r in REPORTS}
