@@ -11,6 +11,7 @@ seuil choisi sont regroupées en un seul message par destinataire (e-mail, Whats
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -225,13 +226,23 @@ RULE_CODES = {r.code for r in RULES}
 # ---------------------------------------------------------------- réglages
 
 def get_settings(db: Session, tenant_id) -> AlertSettings:
+    """Réglages de la pharmacie, créés au premier accès. INSERT … ON CONFLICT : deux requêtes simultanées
+    (cloche du menu + page) ne se gênent plus."""
+    from sqlalchemy.dialects.postgresql import insert
     s = db.scalar(select(AlertSettings).where(AlertSettings.tenant_id == tenant_id))
     if not s:
-        s = AlertSettings(tenant_id=tenant_id, disabled_rules=[], emails=[], whatsapp_numbers=[],
-                          notify_min_severity="serious")
-        db.add(s)
-        db.flush()
+        db.execute(insert(AlertSettings).values(id=uuid.uuid4(), tenant_id=tenant_id, disabled_rules=[], emails=[],
+                                                whatsapp_numbers=[], notify_min_severity="serious")
+                   .on_conflict_do_nothing(index_elements=["tenant_id"]))
+        s = db.scalar(select(AlertSettings).where(AlertSettings.tenant_id == tenant_id))
     return s
+
+
+def try_lock(db: Session, tenant_id) -> bool:
+    """Verrou de transaction par pharmacie : une seule évaluation à la fois (les autres requêtes lisent l'état)."""
+    from sqlalchemy import text
+    return bool(db.execute(text("SELECT pg_try_advisory_xact_lock(:a, hashtext(:t))"),
+                           {"a": LOCK_KEY % 2_000_000_000, "t": str(tenant_id)}).scalar())
 
 
 # ---------------------------------------------------------------- évaluation
@@ -349,7 +360,7 @@ def evaluate_all_tenants() -> int:
             owner.commit()
             for tid in tids:
                 with tenant_session(str(tid)) as db:
-                    if is_stale(get_settings(db, tid)):
+                    if is_stale(get_settings(db, tid)) and try_lock(db, tid):
                         evaluate(db, tid)
                         n += 1
         finally:

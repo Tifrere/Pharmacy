@@ -32,7 +32,7 @@ def _out(a: Alert, users: dict | None = None) -> dict:
 
 
 def _refresh_if_stale(db: Session, user: User) -> None:
-    if svc.is_stale(svc.get_settings(db, user.tenant_id)):
+    if svc.is_stale(svc.get_settings(db, user.tenant_id)) and svc.try_lock(db, user.tenant_id):
         svc.evaluate(db, user.tenant_id)
 
 
@@ -94,6 +94,8 @@ def acknowledge(alert_id: uuid.UUID, payload: AckIn, db: Session = Depends(tenan
 
 @router.post("/evaluate")
 def evaluate_now(db: Session = Depends(tenant_db), user: User = Depends(require_permission("alerts.manage"))):
+    if not svc.try_lock(db, user.tenant_id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Une analyse est déjà en cours, réessayez dans un instant")
     res = svc.evaluate(db, user.tenant_id)
     log_action(db, user, "alert.evaluate", "alert", "-", res)
     return res
