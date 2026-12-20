@@ -109,7 +109,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "exchange_rates.write",
     },
     "stock_manager": {
-        "alerts.manage",
+        "alerts.manage", "ai.read",
         "medications.read", "medications.write",
         "products.read", "products.write",
         "suppliers.read", "suppliers.write",

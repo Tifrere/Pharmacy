@@ -47,6 +47,13 @@ const NAV: { section: string; items: Item[] }[] = [
     { label: "WhatsApp AI", href: "/whatsapp" },
     { label: "Pharmacy AI", href: "/pharmacy-ai" },
   ] },
+  { section: "Intelligence", items: [
+    { label: "Optimisation des stocks", href: "/optimisation" },
+    { label: "Réseau multisite", href: "/reseau" },
+    { label: "Rentabilité", href: "/rentabilite" },
+    { label: "Simulation financière", href: "/simulation" },
+    { label: "Modèles IA", href: "/modeles-ia" },
+  ] },
   { section: "Administration", items: [
     { label: "Conformité", href: "/conformite" },
     { label: "Utilisateurs", href: "/users" },

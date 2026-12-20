@@ -264,9 +264,13 @@ function Bars({ title, rows, fmt, tone = "cyan" }: {
 function ExpenseForm({ openSessions, onSaved }: { openSessions: Session[]; onSaved: () => void }) {
   const [f, setF] = useState({
     expense_date: localToday(), category: "carburant", description: "", amount: "",
-    payment_method: "cash", cash_session_id: "", reference: "",
+    payment_method: "cash", cash_session_id: "", reference: "", warehouse_id: "",
   });
   const [err, setErr] = useState<string | null>(null);
+  const [sites, setSites] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    apiFetch<any>("/api/v1/warehouses?size=200").then((r) => setSites((Array.isArray(r) ? r : r.items ?? []).filter((w: any) => w.is_active !== false))).catch(() => {});
+  }, []);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   async function save() {
     setErr(null);
@@ -276,7 +280,7 @@ function ExpenseForm({ openSessions, onSaved }: { openSessions: Session[]; onSav
         body: JSON.stringify({
           ...f, amount: Number(f.amount.replace(",", ".")),
           cash_session_id: f.payment_method === "cash" && f.cash_session_id ? f.cash_session_id : null,
-          reference: f.reference || null,
+          reference: f.reference || null, warehouse_id: f.warehouse_id || null,
         }),
       });
       onSaved();
@@ -302,6 +306,13 @@ function ExpenseForm({ openSessions, onSaved }: { openSessions: Session[]; onSav
           <select value={f.cash_session_id} onChange={set("cash_session_id")} className={input}>
             <option value="">Non : payée hors caisse (coffre, caisse de l&apos;admin…)</option>
             {openSessions.map((s) => <option key={s.id} value={s.id}>{s.register_name} · {s.opened_by_name}</option>)}
+          </select></label>
+      )}
+      {sites.length > 1 && (
+        <label><span className="text-nx-mute">Site concerné</span>
+          <select value={f.warehouse_id} onChange={set("warehouse_id")} className={input}>
+            <option value="">Charge commune (répartie entre les sites)</option>
+            {sites.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </select></label>
       )}
       <label><span className="text-nx-mute">Référence (facture, reçu)</span><input value={f.reference} onChange={set("reference")} className={input} /></label>

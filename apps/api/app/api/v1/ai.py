@@ -72,7 +72,8 @@ def ask(payload: CopilotIn, db: Session = Depends(tenant_db), user: User = Depen
 # ---------------------------------------------------------------- prévision de la demande
 
 METHOD_LABEL = {"tendance_hebdo": "Tendance + profil hebdomadaire", "saisonnier": "Tendance + saison annuelle",
-                "intermittent": "Ventes rares (Croston)", "aucune_vente": "Aucune vente"}
+                "intermittent": "Ventes rares (Croston)", "aucune_vente": "Aucune vente",
+                "manuel": "Débit fixé à la main", "moyenne": "Moyenne des 8 semaines"}
 
 
 def _item_names(db: Session, keys) -> dict:
@@ -90,7 +91,8 @@ def _fc_row(key, it, fc, stock: float) -> dict:
     t, i = key
     avg = fc["avg_daily"]
     return {"item_type": t, "item_id": str(i), "name": it.name if it else "?",
-            "method": fc["method"], "method_label": METHOD_LABEL[fc["method"]],
+            "method": fc["method"], "method_label": METHOD_LABEL.get(fc["method"], fc["method"]),
+            "override": fc.get("override"),
             "avg_daily": round(avg, 2), "next_7": round(sum(fc["daily"][:7]), 1),
             "next_28": round(fc["total"], 1), "trend_pct": fc["trend_pct"],
             "annual_factor": round(fc["annual"], 2), "history_days": fc["history_days"],

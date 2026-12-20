@@ -267,17 +267,18 @@ def _seed_cash_and_expenses(db: Session, tenant_id, warehouse_id, today, now, da
         db.flush()  # clôture écrite avant d'ouvrir la session suivante (une seule ouverte par caisse)
     db.flush()
 
-    monthly = [("loyer", "Loyer du local", 45000), ("salaires", "Salaires du personnel", 120000),
-               ("electricite", "Facture EDH", 8500), ("telecom", "Internet et téléphone", 2500)]
+    # Le loyer, l'électricité et la génératrice sont rattachés à l'officine ; salaires et télécom sont communs
+    monthly = [("loyer", "Loyer du local", 45000, warehouse_id), ("salaires", "Salaires du personnel", 120000, None),
+               ("electricite", "Facture EDH", 8500, warehouse_id), ("telecom", "Internet et téléphone", 2500, None)]
     for back in range(days - 1, -1, -1):
         d = today - timedelta(days=back)
         if d.day == 1 or back == days - 1:
-            for cat, desc, amount in monthly:
+            for cat, desc, amount, site in monthly:
                 db.add(Expense(tenant_id=tenant_id, expense_date=d, category=cat, description=desc,
-                               amount=amount, payment_method="bank"))
+                               amount=amount, payment_method="bank", warehouse_id=site))
         if d.weekday() in (0, 3):
             db.add(Expense(tenant_id=tenant_id, expense_date=d, category="carburant",
-                           description="Gazoline pour la génératrice",
+                           description="Gazoline pour la génératrice", warehouse_id=warehouse_id,
                            amount=round(rnd.uniform(4500, 7500), -2), payment_method="cash"))
         if d.weekday() == 2:
             db.add(Expense(tenant_id=tenant_id, expense_date=d, category="transport",

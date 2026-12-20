@@ -87,7 +87,9 @@ def reorder_suggestions(db: Session) -> list[dict]:
     """Quantité à commander = demande prévue sur (délai fournisseur + période de revue) + stock de sécurité
     − stock disponible − quantités déjà en commande. La prévision vient de forecast.py."""
     from app.services.ai import forecast as fc_mod
-    fcs = fc_mod.forecast_all(db, horizon=fc_mod.HORIZON)
+    cfg = fc_mod.load_config(db)
+    review = cfg.review_days
+    fcs = fc_mod.forecast_all(db, horizon=fc_mod.HORIZON, cfg=cfg)
     stock = _stock(db)
     on_order = _on_order(db)
     last_sup = _last_supplier(db)
@@ -107,7 +109,7 @@ def reorder_suggestions(db: Session) -> list[dict]:
             sup_id = it.default_supplier_id or last_sup.get(key)
             sup = suppliers.get(sup_id)
             lead = sup.lead_time_days if sup else 7
-            need, safety = fc_mod.lead_time_need(fc, lead + REVIEW_DAYS)
+            need, safety = fc_mod.lead_time_need(fc, lead + review)
             need_lead, safety_lead = fc_mod.lead_time_need(fc, lead)
             daily = fc["avg_daily"]
             qty = math.ceil(need + safety - st - oo)
@@ -130,7 +132,7 @@ def reorder_suggestions(db: Session) -> list[dict]:
                 "urgency": urgency, "low_data": sold < 5 or fc["history_days"] < 28,
                 "reason": (f"Prévision {daily:.1f}/jour"
                            + (f" (tendance {trend:+.0f} %)" if trend is not None and abs(trend) >= 10 else "")
-                           + f" : {need:.0f} sur {lead + REVIEW_DAYS} j + sécurité {safety:.0f}, stock {st:g}"
+                           + f" : {need:.0f} sur {lead + review} j + sécurité {safety:.0f}, stock {st:g}"
                            + (f" + {oo:g} en commande" if oo else "")
                            + f", délai fournisseur {lead} j : couverture {cover:.0f} j."),
             })

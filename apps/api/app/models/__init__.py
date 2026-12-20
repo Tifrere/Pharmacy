@@ -12,6 +12,7 @@ from app.models.inventory import PhysicalInventory, PhysicalInventoryLine
 from app.models.medication import Medication
 from app.models.patient import Patient
 from app.models.pharmacovigilance import AdverseEvent
+from app.models.planning import FinanceScenario, ForecastOverride, ForecastSettings, StockPolicy
 from app.models.pos import CashRegister, PosPayment, PosSale, PosSaleLine
 from app.models.prescription import Prescription, PrescriptionLine
 from app.models.pricing import PriceList, PriceListItem, Promotion
@@ -36,6 +37,7 @@ from app.models.whatsapp import (
 )
 
 __all__ = [
+    "FinanceScenario", "ForecastOverride", "ForecastSettings", "StockPolicy",
     "Base", "Tenant", "User", "UserInvitation", "AuditLog",
     "Medication", "Product", "Patient", "Customer", "Supplier",
     "Warehouse", "WarehouseZone", "WarehouseLocation", "Batch", "StockItem", "StockMovement",

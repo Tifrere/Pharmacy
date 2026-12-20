@@ -150,6 +150,22 @@ def _demand_spike(db: Session) -> list[Finding]:
     return out
 
 
+def _site_policies(db: Session) -> list[Finding]:
+    """Sites passés sous le seuil min appliqué (Optimisation des stocks)."""
+    from app.services.ai import optimization
+    out = []
+    for r in optimization.compute(db)["rows"]:
+        if r["policy"] is None or r["status"] not in ("rupture", "sous_min"):
+            continue
+        out.append(Finding(
+            "site_below_min", f"site_below_min:{r['warehouse_id']}:{r['item_type']}:{r['item_id']}", "warning",
+            f"Sous le seuil min : {r['name']} ({r['warehouse']})",
+            f"Stock {r['stock']:g} + entrées attendues {r['incoming']:g} pour un min de {r['min']:g}.",
+            f"Réapprovisionner jusqu'au max ({r['max']:g}) : transfert depuis un autre site ou commande.",
+            "/optimisation", r["item_type"], r["item_id"], {"warehouse_id": r["warehouse_id"]}))
+    return out
+
+
 ANOMALY_SEVERITY = {"controlled_spike": "critical", "cash_gaps": "serious", "voids": "serious",
                     "price_below_cost": "warning"}
 
@@ -198,6 +214,8 @@ RULES: list[Rule] = [
          "serious", _anomalies),
     Rule("anomaly_price_below_cost", "Prix sous le coût", "Prix de vente inférieur au dernier coût d'achat.",
          "warning", _anomalies),
+    Rule("site_below_min", "Site sous son seuil min",
+         "Stock d'un site sous le seuil min appliqué dans Optimisation des stocks.", "warning", _site_policies),
     Rule("cash_session_open", "Caisse non clôturée", f"Session de caisse ouverte depuis plus de {OPEN_SESSION_HOURS} h.",
          "warning", _open_sessions),
 ]

@@ -15,6 +15,7 @@ from app.api.v1 import (
     exports,
     finance,
     imports,
+    intelligence,
     inventories,
     medications,
     patients,
@@ -69,4 +70,5 @@ api_router.include_router(finance.router)
 api_router.include_router(compliance.router)
 api_router.include_router(whatsapp.router)
 api_router.include_router(alerts.router)
+api_router.include_router(intelligence.router)
 api_router.include_router(ai.router)

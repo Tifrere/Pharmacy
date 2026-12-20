@@ -73,6 +73,7 @@ class ExpenseCreate(BaseModel):
     payment_method: str = Field(pattern="^(cash|bank|mobile)$")
     supplier_id: uuid.UUID | None = None
     cash_session_id: uuid.UUID | None = None
+    warehouse_id: uuid.UUID | None = None
     reference: str | None = Field(None, max_length=128)
 
 
@@ -86,5 +87,6 @@ class ExpenseOut(BaseModel):
     payment_method: str
     supplier_id: uuid.UUID | None
     cash_session_id: uuid.UUID | None
+    warehouse_id: uuid.UUID | None = None
     reference: str | None
     created_at: datetime
