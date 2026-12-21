@@ -1,3 +1,4 @@
+import { getLang, locale, tx } from "@/lib/i18n";
 /* Tickets de caisse : mise en page pour imprimante thermique 58 / 80 mm ou feuille A4, imprimés
    par une iframe cachée (fonctionne aussi hors ligne). Réglages gardés sur le poste. */
 
@@ -17,7 +18,7 @@ const KEY = "nx_receipt_settings";
 export const DEFAULT_SETTINGS: ReceiptSettings = {
   paper: "80",
   header: "",
-  footer: "Merci de votre visite.\nConservez ce ticket pour tout échange.\nMèsi paske ou pase !",
+  footer: tx("Merci de votre visite.\nConservez ce ticket pour tout échange."),
   autoPrint: false,
   showUsd: true,
 };
@@ -36,10 +37,10 @@ export function saveSettings(s: ReceiptSettings) {
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const num = (v: number) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v).replace(/\u202f|\u00a0/g, " ");
+const num = (v: number) => new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v).replace(/\u202f|\u00a0/g, " ");
 const qty = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 const PROVIDER: Record<string, string> = { moncash: "MonCash", natcash: "NatCash" };
-const METHOD: Record<string, string> = { cash: "Espèces", card: "Carte", mobile: "Mobile", insurance: "Assurance" };
+const METHOD: Record<string, string> = { cash: tx("Espèces"), card: tx("Carte"), mobile: tx("Mobile"), insurance: tx("Assurance") };
 
 export function paymentLabel(p: { method: string; provider: string | null }) {
   return p.method === "mobile" && p.provider ? PROVIDER[p.provider] ?? p.provider : METHOD[p.method] ?? p.method;
@@ -52,21 +53,21 @@ export function receiptHtml(r: Receipt, s: ReceiptSettings, opts: { duplicate?: 
   const font = s.paper === "58" ? "10.5px" : s.paper === "80" ? "12px" : "13px";
   const lines = (txt: string) => txt.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join("");
   const date = new Date(r.sold_at);
-  const when = `${date.toLocaleDateString("fr-FR")} ${date.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  const when = `${date.toLocaleDateString(locale())} ${date.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}`;
   const row = (k: string, v: string, cls = "") => `<div class="row ${cls}"><span>${k}</span><span>${v}</span></div>`;
 
   const body = r.lines.map((l) => `
     <div class="item">
       <div class="name">${esc(l.name)}</div>
       ${row(`${qty(l.quantity)} × ${num(l.unit_price)}${l.tax_rate ? ` <small>TCA ${l.tax_rate}%</small>` : ""}`, num(l.total))}
-      ${l.promo > 0 ? row("<small>Promotion</small>", `<small>−${num(l.promo)}</small>`) : ""}
+      ${l.promo > 0 ? row(`<small>${tx("Promotion")}</small>`, `<small>−${num(l.promo)}</small>`) : ""}
     </div>`).join("");
 
   const pays = r.payments.map((p) => `
     ${row(esc(paymentLabel(p)), num(p.amount))}
-    ${p.reference ? `<div class="ref">Réf. ${esc(p.reference)}${p.verify ? " (à vérifier)" : ""}</div>` : ""}`).join("");
+    ${p.reference ? `<div class="ref">${tx("Réf.")} ${esc(p.reference)}${p.verify ? ` (${tx("à vérifier")})` : ""}</div>` : ""}`).join("");
 
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Ticket ${esc(r.number)}</title>
+  return `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>Ticket ${esc(r.number)}</title>
 <style>
   @page { ${page} }
   * { box-sizing: border-box; }
@@ -86,33 +87,33 @@ export function receiptHtml(r: Receipt, s: ReceiptSettings, opts: { duplicate?: 
   .muted { font-size: .85em; }
 </style></head><body><div class="t">
   <div class="c">
-    <div class="shop">${esc(r.pharmacy || "Pharmacie")}</div>
+    <div class="shop">${esc(r.pharmacy || tx("Pharmacie"))}</div>
     ${r.warehouse ? `<div>${esc(r.warehouse)}</div>` : ""}
     ${r.address ? `<div class="muted">${esc(r.address)}</div>` : ""}
     ${lines(s.header)}
-    ${opts.duplicate ? '<div class="badge">DUPLICATA</div>' : ""}
-    ${r.offline ? '<div class="badge">VENTE HORS LIGNE</div>' : ""}
+    ${opts.duplicate ? `<div class="badge">${tx("DUPLICATA")}</div>` : ""}
+    ${r.offline ? `<div class="badge">${tx("VENTE HORS LIGNE")}</div>` : ""}
   </div>
   <div class="sep"></div>
-  ${row("Ticket", esc(r.number))}
-  ${row("Date", esc(when))}
-  ${row("Caissier", esc(r.cashier || "—"))}
-  ${r.register ? row("Caisse", esc(r.register)) : ""}
+  ${row(tx("Ticket"), esc(r.number))}
+  ${row(tx("Date"), esc(when))}
+  ${row(tx("Caissier"), esc(r.cashier || "—"))}
+  ${r.register ? row(tx("Caisse"), esc(r.register)) : ""}
   <div class="sep"></div>
   ${body}
   <div class="sep"></div>
-  ${row("Sous-total", num(r.subtotal))}
+  ${row(tx("Sous-total"), num(r.subtotal))}
   ${r.tax > 0 ? row("TCA", num(r.tax)) : ""}
-  ${r.promo > 0 ? row("Promotions", `−${num(r.promo)}`) : ""}
-  ${row("TOTAL HTG", num(r.total), "total")}
-  ${s.showUsd && r.rate > 0 ? row(`<small>≈ USD (taux ${num(r.rate)})</small>`, `<small>$${num(r.total / r.rate)}</small>`) : ""}
+  ${r.promo > 0 ? row(tx("Promotions"), `−${num(r.promo)}`) : ""}
+  ${row(tx("TOTAL HTG"), num(r.total), "total")}
+  ${s.showUsd && r.rate > 0 ? row(`<small>≈ USD (${tx("taux")} ${num(r.rate)})</small>`, `<small>$${num(r.total / r.rate)}</small>`) : ""}
   <div class="sep"></div>
   ${pays}
-  ${r.tendered != null && r.tendered > 0 ? row("Reçu", num(r.tendered)) : ""}
-  ${r.change > 0 ? row("Monnaie rendue", num(r.change)) : ""}
+  ${r.tendered != null && r.tendered > 0 ? row(tx("Reçu"), num(r.tendered)) : ""}
+  ${r.change > 0 ? row(tx("Monnaie rendue"), num(r.change)) : ""}
   <div class="sep"></div>
   <div class="c">${lines(s.footer)}</div>
-  ${r.offline ? '<div class="c muted" style="margin-top:4px">Enregistrée pendant une coupure, transmise dès le retour de la connexion.</div>' : ""}
+  ${r.offline ? `<div class="c muted" style="margin-top:4px">${tx("Enregistrée pendant une coupure, transmise dès le retour de la connexion.")}</div>` : ""}
 </div></body></html>`;
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
@@ -46,15 +47,15 @@ type MobilePayment = {
 };
 type Snapshot = { registers: Register[]; warehouses: Warehouse[]; sessions: CashSession[]; rate: number; saved_at: string };
 
-const htg = (v: number) => `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(v)} HTG`;
-const usd = (v: number) => `$${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}`;
+const htg = (v: number) => `${new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(v)} HTG`;
+const usd = (v: number) => `$${new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}`;
 const METHOD_LABEL: Record<string, string> = {
-  cash: "Espèces", mobile: "MonCash / NatCash", card: "Carte", insurance: "Assurance",
+  cash: tx("Espèces"), mobile: tx("MonCash / NatCash"), card: tx("Carte"), insurance: tx("Assurance"),
 };
 const PROVIDER_LABEL: Record<Provider, string> = { moncash: "MonCash", natcash: "NatCash" };
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 1 ? "à l'instant" : m < 60 ? `il y a ${m} min` : `il y a ${Math.floor(m / 60)} h ${m % 60} min`;
+  return m < 1 ? tx("à l'instant") : m < 60 ? tx("il y a {0} min", m) : tx("il y a {0} h {1} min", Math.floor(m / 60), m % 60);
 };
 const SNAPSHOT_KEY = "caisse:snapshot";
 
@@ -130,7 +131,7 @@ export default function CaissePage() {
         if (r) setRate(r);
         saveSnapshot({ registers: regs, warehouses: whs, sessions: s, ...(r ? { rate: r } : {}) });
       } catch (e) {
-        if (!isNetworkError(e)) { setErr((e as Error)?.message ?? "Erreur"); return; }
+        if (!isNetworkError(e)) { setErr((e as Error)?.message ?? tx("Erreur")); return; }
         // Coupure : on rouvre la caisse avec la dernière copie connue
         setOnline(false);
         const snap = await kvGet<Snapshot>(SNAPSHOT_KEY);
@@ -155,22 +156,22 @@ export default function CaissePage() {
       const rep = await syncOutbox();
       if (rep.offline) {
         setOnline(false);
-        if (manual) setSyncNote({ tone: "warn", text: "Le serveur ne répond toujours pas. Les ventes restent sur ce poste." });
+        if (manual) setSyncNote({ tone: "warn", text: tx("Le serveur ne répond toujours pas. Les ventes restent sur ce poste.") });
       } else {
         const done = rep.created + rep.duplicates;
         if (done || rep.rejected) {
           setSyncNote({
             tone: rep.rejected ? "err" : rep.warnings.length ? "warn" : "ok",
-            text: `${done} vente(s) hors ligne transmise(s)${rep.rejected ? `, ${rep.rejected} refusée(s)` : ""}${rep.warnings.length ? `, ${rep.warnings.length} point(s) à vérifier` : ""}.`,
+            text: tx("{0} vente(s) hors ligne transmise(s){1}{2}.", done, rep.rejected ? `, ${rep.rejected} refusée(s)` : "", rep.warnings.length ? `, ${rep.warnings.length} point(s) à vérifier` : ""),
             details: rep.warnings.map((w) => `${w.sale_number} : ${w.text}`),
           });
         } else if (manual) {
-          setSyncNote({ tone: "ok", text: "Tout est à jour." });
+          setSyncNote({ tone: "ok", text: tx("Tout est à jour.") });
         }
         await refreshSessions();
       }
     } catch (e) {
-      setSyncNote({ tone: "err", text: (e as Error)?.message ?? "Synchronisation impossible" });
+      setSyncNote({ tone: "err", text: (e as Error)?.message ?? tx("Synchronisation impossible") });
     } finally {
       await refreshQueue();
       setSyncing(false);
@@ -206,15 +207,15 @@ export default function CaissePage() {
       <div className="min-h-screen space-y-5 bg-nx-bg p-6 text-nx-ink lg:p-8">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="text-[11px] uppercase tracking-[0.2em] text-nx-cyan">Caisse &amp; Finance</div>
-            <h1 className="text-3xl font-semibold tracking-tight">Caisse</h1>
+            <div className="text-[11px] uppercase tracking-[0.2em] text-nx-cyan">{tx("Caisse & Finance")}</div>
+            <h1 className="text-3xl font-semibold tracking-tight">{tx("Caisse")}</h1>
           </div>
           {sessions.length > 0 && (
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-nx-mute">Session :</span>
+              <span className="text-nx-mute">{tx("Session :")}</span>
               <select value={sessionId ?? ""} onChange={(e) => setSessionId(e.target.value || null)}
-                      className="rounded-lg border border-nx-line px-3 py-2" aria-label="Session de caisse">
-                <option value="">Ouvrir une autre caisse…</option>
+                      className="rounded-lg border border-nx-line px-3 py-2" aria-label={tx("Session de caisse")}>
+                <option value="">{tx("Ouvrir une autre caisse…")}</option>
                 {sessions.map((s) => (
                   <option key={s.id} value={s.id}>{s.register_name} · {s.opened_by_name}</option>
                 ))}
@@ -238,10 +239,9 @@ export default function CaissePage() {
           />
         ) : (
           <section className="max-w-xl rounded-xl border border-nx-amber/40 bg-nx-amber/5 p-6 text-sm">
-            <h2 className="text-lg font-semibold text-nx-amber">Pas de session de caisse sur ce poste</h2>
+            <h2 className="text-lg font-semibold text-nx-amber">{tx("Pas de session de caisse sur ce poste")}</h2>
             <p className="mt-2 text-nx-mute">
-              L&apos;ouverture d&apos;une caisse se fait avec le serveur. Pendant une coupure, seules les sessions déjà ouvertes
-              sur ce poste peuvent continuer à vendre. Ouvrez la caisse chaque matin tant que la connexion tient.
+              {tx("L'ouverture d'une caisse se fait avec le serveur. Pendant une coupure, seules les sessions déjà ouvertes sur ce poste peuvent continuer à vendre. Ouvrez la caisse chaque matin tant que la connexion tient.")}
             </p>
           </section>
         ))}
@@ -272,22 +272,22 @@ function ConnectionBar({ online, pending, rejected, syncing, note, snapshotAt, o
              online ? "border-nx-line bg-nx-panel" : "border-nx-amber/50 bg-nx-amber/10"}`}>
         <span className={`inline-block h-2.5 w-2.5 rounded-full ${online ? "bg-nx-ok" : "animate-pulseDot bg-nx-amber"}`} aria-hidden />
         <span className={online ? "text-nx-ink" : "font-semibold text-nx-amber"}>
-          {online ? "En ligne" : "Hors ligne : la caisse continue de vendre"}
+          {online ? tx("En ligne") : tx("Hors ligne : la caisse continue de vendre")}
         </span>
-        {!online && snapshotAt && <span className="text-xs text-nx-mute">données de caisse du poste ({ago(snapshotAt)})</span>}
+        {!online && snapshotAt && <span className="text-xs text-nx-mute">{tx("données de caisse du poste (")}{ago(snapshotAt)})</span>}
         {pending.length > 0 && (
           <span className="rounded-full border border-nx-amber/50 px-2.5 py-0.5 text-xs text-nx-amber">
-            {pending.length} vente(s) en attente · {htg(total)}
+            {pending.length} {tx("vente(s) en attente ·")} {htg(total)}
           </span>
         )}
         {rejected.length > 0 && (
-          <span className="rounded-full border border-nx-hot/50 px-2.5 py-0.5 text-xs text-nx-hot">{rejected.length} refusée(s) au retour</span>
+          <span className="rounded-full border border-nx-hot/50 px-2.5 py-0.5 text-xs text-nx-hot">{rejected.length} {tx("refusée(s) au retour")}</span>
         )}
         <span className="flex-1" />
         {(pending.length > 0 || !online) && (
           <button onClick={onSync} disabled={syncing}
                   className="rounded-lg border border-nx-line px-3 py-1.5 text-xs hover:border-nx-cyan hover:text-nx-cyan disabled:opacity-50">
-            {syncing ? "Synchronisation…" : online ? "Synchroniser maintenant" : "Réessayer la connexion"}
+            {syncing ? tx("Synchronisation…") : online ? tx("Synchroniser maintenant") : tx("Réessayer la connexion")}
           </button>
         )}
       </div>
@@ -296,7 +296,7 @@ function ConnectionBar({ online, pending, rejected, syncing, note, snapshotAt, o
           note.tone === "err" ? "border-nx-hot/50 bg-nx-hot/10 text-nx-hot" : note.tone === "warn" ? "border-nx-amber/50 bg-nx-amber/10 text-nx-amber" : "border-nx-ok/40 text-nx-ok"}`}>
           <div className="flex justify-between gap-3">
             <span>{note.text}</span>
-            <button onClick={onDismissNote} aria-label="Masquer" className="text-nx-mute hover:text-nx-ink">✕</button>
+            <button onClick={onDismissNote} aria-label={tx("Masquer")} className="text-nx-mute hover:text-nx-ink">✕</button>
           </div>
           {note.details && note.details.length > 0 && (
             <ul className="mt-1 list-disc pl-5 text-xs text-nx-ink/80">{note.details.slice(0, 8).map((d) => <li key={d}>{d}</li>)}</ul>
@@ -305,12 +305,12 @@ function ConnectionBar({ online, pending, rejected, syncing, note, snapshotAt, o
       )}
       {rejected.length > 0 && (
         <div className="rounded-lg border border-nx-hot/40 bg-nx-hot/5 px-4 py-3 text-sm">
-          <div className="font-medium text-nx-hot">Ventes hors ligne refusées par le serveur : à reprendre avec le responsable</div>
+          <div className="font-medium text-nx-hot">{tx("Ventes hors ligne refusées par le serveur : à reprendre avec le responsable")}</div>
           <ul className="mt-2 space-y-1">
             {rejected.map((r) => (
               <li key={r.sync_id} className="flex flex-wrap items-center justify-between gap-2">
                 <span><span className="font-mono text-xs">{r.sale_number}</span> · {htg(r.total)} · {r.error}</span>
-                <button onClick={() => onDismissRejected(r.sync_id)} className="text-xs text-nx-mute underline hover:text-nx-ink">Marquer comme traité</button>
+                <button onClick={() => onDismissRejected(r.sync_id)} className="text-xs text-nx-mute underline hover:text-nx-ink">{tx("Marquer comme traité")}</button>
               </li>
             ))}
           </ul>
@@ -340,38 +340,38 @@ function OpenSession({ registers, warehouses, onOpened }: {
         body: JSON.stringify({ register_id: registerId, warehouse_id: warehouseId || null, opening_float: Number(float) || 0 }),
       });
       onOpened(s);
-    } catch (e: any) { setErr(isNetworkError(e) ? "Pas de connexion au serveur : l'ouverture de la caisse attend son retour." : e?.message ?? "Erreur"); }
+    } catch (e: any) { setErr(isNetworkError(e) ? tx("Pas de connexion au serveur : l'ouverture de la caisse attend son retour.") : e?.message ?? tx("Erreur")); }
   }
 
   return (
     <section className="max-w-xl rounded-xl border border-nx-line bg-nx-panel p-6">
-      <h2 className="text-lg font-semibold">Ouvrir la caisse</h2>
-      <p className="mt-1 text-sm text-nx-mute">Comptez le fonds de caisse avant la première vente. Il sera repris à la clôture.</p>
+      <h2 className="text-lg font-semibold">{tx("Ouvrir la caisse")}</h2>
+      <p className="mt-1 text-sm text-nx-mute">{tx("Comptez le fonds de caisse avant la première vente. Il sera repris à la clôture.")}</p>
       {registers.length === 0 ? (
-        <p className="mt-4 text-sm text-nx-amber">Toutes les caisses sont déjà ouvertes. Choisissez une session en haut à droite.</p>
+        <p className="mt-4 text-sm text-nx-amber">{tx("Toutes les caisses sont déjà ouvertes. Choisissez une session en haut à droite.")}</p>
       ) : (
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="text-sm">
-            <span className="text-nx-mute">Caisse</span>
+            <span className="text-nx-mute">{tx("Caisse")}</span>
             <select value={registerId} onChange={(e) => setRegisterId(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
               {registers.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </label>
           <label className="text-sm">
-            <span className="text-nx-mute">Stock vendu depuis</span>
+            <span className="text-nx-mute">{tx("Stock vendu depuis")}</span>
             <select value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">
               {warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
           </label>
           <label className="text-sm sm:col-span-2">
-            <span className="text-nx-mute">Fonds de caisse (HTG)</span>
+            <span className="text-nx-mute">{tx("Fonds de caisse (HTG)")}</span>
             <input inputMode="decimal" value={float} onChange={(e) => setFloat(e.target.value)}
                    className="mt-1 w-full rounded-lg border px-3 py-2 text-lg tabular-nums" />
           </label>
           {err && <p className="text-sm text-nx-hot sm:col-span-2">{err}</p>}
           <button onClick={open} disabled={!registerId || !warehouseId}
                   className="rounded-lg bg-nx-cyan px-4 py-2.5 font-semibold text-nx-bg hover:shadow-glow disabled:opacity-40 sm:col-span-2">
-            Ouvrir la caisse
+            {tx("Ouvrir la caisse")}
           </button>
         </div>
       )}
@@ -439,22 +439,22 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
   }, [q, wh, online, pack, onOffline]);
 
   useEffect(() => { if (!online && method === "mobile") setManualRef(true); }, [online, method]);
-  useEffect(() => { if (online) setMsg((m) => (m?.text.includes("sur ce poste") ? null : m)); }, [online]);
+  useEffect(() => { if (online) setMsg((m) => (m?.text.includes(tx("sur ce poste")) ? null : m)); }, [online]);
 
   function add(item: CatalogItem) {
     if (needsRx(item)) {
-      setMsg({ tone: "warn", text: `${item.name} est ${item.is_controlled ? "un médicament réglementé" : "sur ordonnance"} : délivrez-le depuis Ordonnances, après validation du pharmacien.` });
+      setMsg({ tone: "warn", text: tx("{0} est {1} : délivrez-le depuis Ordonnances, après validation du pharmacien.", item.name, item.is_controlled ? "un médicament réglementé" : "sur ordonnance") });
       return;
     }
     if (item.unit_price <= 0) {
-      setMsg({ tone: "warn", text: `${item.name} n'a pas de prix public : ajoutez-le dans Caisse & finance → Prix & promotions.` });
+      setMsg({ tone: "warn", text: tx("{0} n'a pas de prix public : ajoutez-le dans Caisse & finance → Prix & promotions.", item.name) });
       return;
     }
     setCart((c) => {
       const i = c.findIndex((l) => l.item_id === item.item_id);
       const current = i >= 0 ? c[i].quantity : 0;
       if (current + 1 > item.available) {
-        setMsg({ tone: "warn", text: `Stock insuffisant pour ${item.name} (${item.available} disponible${item.available > 1 ? "s" : ""}).` });
+        setMsg({ tone: "warn", text: tx("Stock insuffisant pour {0} ({1} disponible{2}).", item.name, item.available, item.available > 1 ? "s" : "") });
         return c;
       }
       setMsg(null);
@@ -527,7 +527,7 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
       };
       await queueSale(sale);
       await finish(buildReceipt(number, soldAt, true, [{ ...payRow, verify: payment.method === "mobile" && !payment.mobile_payment_id }]));
-      setMsg({ tone: "warn", text: note ?? "Vente gardée sur ce poste : elle partira au serveur dès le retour de la connexion." });
+      setMsg({ tone: "warn", text: note ?? tx("Vente gardée sur ce poste : elle partira au serveur dès le retour de la connexion.") });
     };
     try {
       if (!online) { await queueOffline(); return; }
@@ -544,10 +544,10 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
       } catch (e) {
         if (!isNetworkError(e)) throw e;
         onOffline();
-        await queueOffline("Connexion perdue pendant l'encaissement : vente gardée sur ce poste, transmise au retour (sans doublon).");
+        await queueOffline(tx("Connexion perdue pendant l'encaissement : vente gardée sur ce poste, transmise au retour (sans doublon)."));
       }
     } catch (e: any) {
-      setMsg({ tone: "err", text: e?.message ?? "Erreur" });
+      setMsg({ tone: "err", text: e?.message ?? tx("Erreur") });
     } finally {
       setBusy(false);
       searchRef.current?.focus();
@@ -555,7 +555,7 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
   }
 
   function pay() {
-    if (!wh) { setMsg({ tone: "err", text: "Cette session n'a pas de dépôt de vente." }); return; }
+    if (!wh) { setMsg({ tone: "err", text: tx("Cette session n'a pas de dépôt de vente.") }); return; }
     if (useQr) { setModal("mobile"); return; }
     record({ method, reference: reference.trim() || null, provider: method === "mobile" ? provider : null });
   }
@@ -564,34 +564,34 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
   const s = session.summary;
   const pendingTotal = pending.reduce((a, p) => a + p.total, 0);
   const pendingCash = pending.reduce((a, p) => a + p.payments.filter((x) => x.method === "cash").reduce((b, x) => b + x.amount, 0), 0);
-  const closeBlocked = !online ? "La clôture se fait en ligne : le comptage est comparé aux chiffres du serveur."
-    : pending.length ? `${pending.length} vente(s) hors ligne attendent encore d'être transmises : synchronisez avant de clôturer.` : null;
+  const closeBlocked = !online ? tx("La clôture se fait en ligne : le comptage est comparé aux chiffres du serveur.")
+    : pending.length ? tx("{0} vente(s) hors ligne attendent encore d'être transmises : synchronisez avant de clôturer.", pending.length) : null;
 
   return (
     <>
       {/* Bandeau de session */}
       <section className="grid gap-3 rounded-xl border border-nx-line bg-nx-panel p-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat label="Caisse" value={session.register_name ?? "—"}
-              sub={`ouverte par ${session.opened_by_name ?? "—"} à ${new Date(session.opened_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`} />
-        <Stat label="Ventes" value={htg((s?.sales_total ?? 0) + pendingTotal)}
-              sub={`${(s?.sales_count ?? 0) + pending.length} ticket(s)${pending.length ? ` dont ${pending.length} hors ligne` : ""}${s?.voided_count ? ` · ${s.voided_count} annulé(s)` : ""}`} />
-        <Stat label="Fonds de caisse" value={htg(session.opening_float)} />
-        <Stat label="Espèces attendues" value={htg((s?.expected_cash ?? 0) + pendingCash)} accent
-              sub={s && (s.cash_in || s.cash_out) ? `entrées ${htg(s.cash_in)} · sorties ${htg(s.cash_out)}` : undefined} />
+        <Stat label={tx("Caisse")} value={session.register_name ?? "—"}
+              sub={tx("ouverte par {0} à {1}", session.opened_by_name ?? "—", new Date(session.opened_at).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }))} />
+        <Stat label={tx("Ventes")} value={htg((s?.sales_total ?? 0) + pendingTotal)}
+              sub={`${(s?.sales_count ?? 0) + pending.length} ticket(s)${pending.length ? tx(" dont {0} hors ligne", pending.length) : ""}${s?.voided_count ? tx(" · {0} annulé(s)", s.voided_count) : ""}`} />
+        <Stat label={tx("Fonds de caisse")} value={htg(session.opening_float)} />
+        <Stat label={tx("Espèces attendues")} value={htg((s?.expected_cash ?? 0) + pendingCash)} accent
+              sub={s && (s.cash_in || s.cash_out) ? tx("entrées {0} · sorties {1}", htg(s.cash_in), htg(s.cash_out)) : undefined} />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button onClick={() => setModal("journal")} className="rounded-lg border border-nx-line px-3 py-2 text-sm hover:border-nx-cyan hover:text-nx-cyan">
-            Tickets
+            {tx("Tickets")}
           </button>
-          <button onClick={() => setModal("settings")} className="rounded-lg border border-nx-line px-3 py-2 text-sm hover:border-nx-cyan hover:text-nx-cyan" aria-label="Réglages des tickets">
-            Imprimante
+          <button onClick={() => setModal("settings")} className="rounded-lg border border-nx-line px-3 py-2 text-sm hover:border-nx-cyan hover:text-nx-cyan" aria-label={tx("Réglages des tickets")}>
+            {tx("Imprimante")}
           </button>
           <button onClick={() => setModal("movement")} disabled={!online}
-                  title={online ? undefined : "Disponible au retour de la connexion"}
+                  title={online ? undefined : tx("Disponible au retour de la connexion")}
                   className="rounded-lg border border-nx-line px-3 py-2 text-sm hover:border-nx-cyan hover:text-nx-cyan disabled:opacity-40">
-            Entrée / sortie
+            {tx("Entrée / sortie")}
           </button>
           <button onClick={() => setModal("close")} className="rounded-lg border border-nx-hot/60 px-3 py-2 text-sm text-nx-hot hover:bg-nx-hot/10">
-            Clôturer
+            {tx("Clôturer")}
           </button>
         </div>
       </section>
@@ -607,14 +607,14 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
                 if (e.key === "Enter" && results.length) add(results.find((r) => r.exact_barcode) ?? results[0]);
                 if (e.key === "Escape") { setQ(""); setResults([]); }
               }}
-              placeholder={online ? "Scanner un code-barres ou chercher un article (nom, code, DCI)…" : "Hors ligne : recherche dans le catalogue du poste…"}
-              aria-label="Rechercher un article"
+              placeholder={online ? tx("Scanner un code-barres ou chercher un article (nom, code, DCI)…") : tx("Hors ligne : recherche dans le catalogue du poste…")}
+              aria-label={tx("Rechercher un article")}
               className="w-full rounded-xl border border-nx-line px-4 py-3.5 text-base"
             />
             {!online && (
               <p className="mt-1 text-xs text-nx-mute">
-                {pack ? `Catalogue du poste : ${pack.items.length} articles, prix et stock du ${new Date(pack.generated_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}.`
-                  : "Aucun catalogue sur ce poste : ouvrez la caisse une fois en ligne pour pouvoir vendre pendant une coupure."}
+                {pack ? tx("Catalogue du poste : {0} articles, prix et stock du {1}.", pack.items.length, new Date(pack.generated_at).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }))
+                  : tx("Aucun catalogue sur ce poste : ouvrez la caisse une fois en ligne pour pouvoir vendre pendant une coupure.")}
               </p>
             )}
             {results.length > 0 && (
@@ -625,13 +625,13 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
                       <span>
                         <span className="font-medium">{r.name}</span>{r.strength ? <span className="text-nx-mute"> · {r.strength}</span> : null}
                         <span className="block text-xs text-nx-mute">
-                          {r.code} · {r.available} en stock
-                          {r.promotion && <span className="text-nx-ok"> · promo {r.promotion.type === "percent" ? `-${r.promotion.value} %` : `-${htg(r.promotion.value)}`}</span>}
+                          {r.code} · {r.available} {tx("en stock")}
+                          {r.promotion && <span className="text-nx-ok"> {tx("· promo")} {r.promotion.type === "percent" ? `-${r.promotion.value} %` : `-${htg(r.promotion.value)}`}</span>}
                         </span>
                       </span>
                       <span className="text-right">
                         <span className="tabular-nums">{htg(r.unit_price)}</span>
-                        {needsRx(r) && <span className="block text-[11px] text-nx-amber">{r.is_controlled ? "Réglementé" : "Sur ordonnance"}</span>}
+                        {needsRx(r) && <span className="block text-[11px] text-nx-amber">{r.is_controlled ? tx("Réglementé") : tx("Sur ordonnance")}</span>}
                       </span>
                     </button>
                   </li>
@@ -644,7 +644,7 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
             <p className={`rounded-lg border px-4 py-2 text-sm ${
               msg.tone === "err" ? "border-nx-hot/50 bg-nx-hot/10 text-nx-hot"
                 : msg.tone === "warn" ? "border-nx-amber/50 bg-nx-amber/10 text-nx-amber" : "border-nx-ok/50 text-nx-ok"}`}>
-              {msg.text}{msg.tone === "warn" && msg.text.includes("Ordonnances") && <> <Link href="/prescriptions" className="underline">Ouvrir Ordonnances</Link></>}
+              {msg.text}{msg.tone === "warn" && msg.text.includes(tx("Ordonnances")) && <> <Link href="/prescriptions" className="underline">{tx("Ouvrir Ordonnances")}</Link></>}
             </p>
           )}
 
@@ -652,17 +652,17 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
             <table className="w-full text-sm">
               <thead className="border-b border-nx-line text-left text-[10px] uppercase tracking-[0.16em] text-nx-mute">
                 <tr>
-                  <th className="px-4 py-3 font-medium">Article</th>
-                  <th className="px-4 py-3 font-medium">Quantité</th>
-                  <th className="px-4 py-3 text-right font-medium">Prix</th>
-                  <th className="px-4 py-3 text-right font-medium">Total</th>
+                  <th className="px-4 py-3 font-medium">{tx("Article")}</th>
+                  <th className="px-4 py-3 font-medium">{tx("Quantité")}</th>
+                  <th className="px-4 py-3 text-right font-medium">{tx("Prix")}</th>
+                  <th className="px-4 py-3 text-right font-medium">{tx("Total")}</th>
                   <th className="w-10" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-nx-line/60">
                 {cart.length === 0 && (
                   <tr><td colSpan={5} className="px-4 py-10 text-center text-nx-mute">
-                    {receipt ? "Vente enregistrée. Scannez l'article suivant." : "Panier vide : scannez ou recherchez un article."}
+                    {receipt ? tx("Vente enregistrée. Scannez l'article suivant.") : tx("Panier vide : scannez ou recherchez un article.")}
                   </td></tr>
                 )}
                 {cart.map((l) => {
@@ -676,17 +676,17 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
                       </td>
                       <td className="px-4 py-3">
                         <div className="inline-flex items-center rounded-lg border border-nx-line">
-                          <button onClick={() => setQty(l.item_id, l.quantity - 1)} className="px-3 py-1.5 hover:text-nx-cyan" aria-label="Moins">−</button>
+                          <button onClick={() => setQty(l.item_id, l.quantity - 1)} className="px-3 py-1.5 hover:text-nx-cyan" aria-label={tx("Moins")}>−</button>
                           <input value={l.quantity} onChange={(e) => setQty(l.item_id, Number(e.target.value) || 0)}
-                                 className="w-12 border-0 bg-transparent text-center tabular-nums" aria-label={`Quantité ${l.name}`} />
+                                 className="w-12 border-0 bg-transparent text-center tabular-nums" aria-label={tx("Quantité {0}", l.name)} />
                           <button onClick={() => setQty(l.item_id, l.quantity + 1)} disabled={l.quantity >= l.available}
-                                  className="px-3 py-1.5 hover:text-nx-cyan disabled:opacity-30" aria-label="Plus">+</button>
+                                  className="px-3 py-1.5 hover:text-nx-cyan disabled:opacity-30" aria-label={tx("Plus")}>+</button>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">{htg(l.unit_price)}</td>
                       <td className="px-4 py-3 text-right font-medium tabular-nums">{htg(a.total)}</td>
                       <td className="px-2 py-3 text-right">
-                        <button onClick={() => setQty(l.item_id, 0)} className="text-nx-mute hover:text-nx-hot" aria-label={`Retirer ${l.name}`}>✕</button>
+                        <button onClick={() => setQty(l.item_id, 0)} className="text-nx-mute hover:text-nx-hot" aria-label={tx("Retirer {0}", l.name)}>✕</button>
                       </td>
                     </tr>
                   );
@@ -700,17 +700,17 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
         <aside className="space-y-4">
           <section className="rounded-xl border border-nx-line bg-gradient-to-b from-nx-panel2 to-nx-panel p-5">
             <dl className="space-y-1.5 text-sm">
-              <Row k="Sous-total" v={htg(totals.base)} />
+              <Row k={tx("Sous-total")} v={htg(totals.base)} />
               {totals.tax > 0 && <Row k="TCA" v={htg(totals.tax)} />}
-              {totals.promo > 0 && <Row k="Promotions" v={`−${htg(totals.promo)}`} tone="ok" />}
+              {totals.promo > 0 && <Row k={tx("Promotions")} v={`−${htg(totals.promo)}`} tone="ok" />}
             </dl>
             <div className="mt-3 border-t border-nx-line pt-3">
-              <div className="text-xs uppercase tracking-[0.16em] text-nx-mute">Total à payer</div>
+              <div className="text-xs uppercase tracking-[0.16em] text-nx-mute">{tx("Total à payer")}</div>
               <div className="text-4xl font-semibold tabular-nums text-nx-cyan">{htg(total)}</div>
-              <div className="text-sm text-nx-mute">≈ {usd(total / rate)} au taux de {rate} HTG</div>
+              <div className="text-sm text-nx-mute">≈ {usd(total / rate)} {tx("au taux de")} {rate} HTG</div>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Mode de paiement">
+            <div className="mt-5 grid grid-cols-3 gap-2" role="radiogroup" aria-label={tx("Mode de paiement")}>
               {(["cash", "mobile", "card"] as Method[]).map((m) => (
                 <button key={m} role="radio" aria-checked={method === m} onClick={() => setMethod(m)}
                         className={`rounded-lg border px-2 py-2 text-xs font-medium ${method === m ? "border-nx-cyan bg-nx-cyan/10 text-nx-cyan" : "border-nx-line text-nx-ink hover:border-nx-cyan/60"}`}>
@@ -722,7 +722,7 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
             {method === "cash" && (
               <div className="mt-4 space-y-2">
                 <label className="block text-sm">
-                  <span className="text-nx-mute">Montant reçu (HTG)</span>
+                  <span className="text-nx-mute">{tx("Montant reçu (HTG)")}</span>
                   <input inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)}
                          placeholder={total ? String(total) : "0"} className="mt-1 w-full rounded-lg border px-3 py-2 text-lg tabular-nums" />
                 </label>
@@ -731,20 +731,20 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
                     <button key={v} onClick={() => setTendered(String(v))} className="rounded border border-nx-line px-2 py-1 text-xs hover:border-nx-cyan">{v}</button>
                   ))}
                 </div>
-                {tendered !== "" && tenderedN < total && <p className="text-sm text-nx-hot">Montant insuffisant.</p>}
-                {change > 0 && <p className="text-sm">Monnaie à rendre : <strong className="text-nx-ok tabular-nums">{htg(change)}</strong></p>}
+                {tendered !== "" && tenderedN < total && <p className="text-sm text-nx-hot">{tx("Montant insuffisant.")}</p>}
+                {change > 0 && <p className="text-sm">{tx("Monnaie à rendre :")} <strong className="text-nx-ok tabular-nums">{htg(change)}</strong></p>}
               </div>
             )}
             {method === "mobile" && (
               <div className="mt-4 space-y-3 text-sm">
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Opérateur">
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tx("Opérateur")}>
                   {(["moncash", "natcash"] as Provider[]).map((p) => {
                     const info = providers.find((x) => x.provider === p);
                     return (
                       <button key={p} role="radio" aria-checked={provider === p} onClick={() => setProvider(p)}
                               className={`rounded-lg border px-2 py-2 text-left ${provider === p ? "border-nx-cyan bg-nx-cyan/10 text-nx-cyan" : "border-nx-line hover:border-nx-cyan/60"}`}>
                         <span className="block font-medium">{PROVIDER_LABEL[p]}</span>
-                        {info && <span className="block text-[10px] uppercase tracking-wider text-nx-mute">{info.mode === "demo" ? "démo" : info.mode === "sandbox" ? "test" : "réel"}</span>}
+                        {info && <span className="block text-[10px] uppercase tracking-wider text-nx-mute">{info.mode === "demo" ? tx("démo") : info.mode === "sandbox" ? "test" : tx("réel")}</span>}
                       </button>
                     );
                   })}
@@ -752,72 +752,71 @@ function Till({ session, rate, online, onOffline, pending, onChanged, onClosed }
                 {useQr ? (
                   <>
                     <p className="text-nx-mute">
-                      Le client scanne le QR code avec son application {PROVIDER_LABEL[provider]} et valide. La vente s&apos;enregistre
-                      seule dès que l&apos;opérateur confirme le paiement.
+                      {tx("Le client scanne le QR code avec son application")} {PROVIDER_LABEL[provider]} {tx("et valide. La vente s'enregistre seule dès que l'opérateur confirme le paiement.")}
                     </p>
                     {provider === "natcash" && (
-                      <label className="block"><span className="text-nx-mute">Téléphone du client (facultatif)</span>
-                        <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="ex. 3712 3456"
+                      <label className="block"><span className="text-nx-mute">{tx("Téléphone du client (facultatif)")}</span>
+                        <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={tx("ex. 3712 3456")}
                                className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
                     )}
                     <button onClick={() => setManualRef(true)} className="text-xs text-nx-mute underline hover:text-nx-ink">
-                      Le client a déjà payé sur le numéro marchand ? Saisir la référence
+                      {tx("Le client a déjà payé sur le numéro marchand ? Saisir la référence")}
                     </button>
                   </>
                 ) : (
                   <>
                     <label className="block">
-                      <span className="text-nx-mute">Référence de la transaction {PROVIDER_LABEL[provider]}</span>
-                      <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="ex. 2009384756"
+                      <span className="text-nx-mute">{tx("Référence de la transaction")} {PROVIDER_LABEL[provider]}</span>
+                      <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder={tx("ex. 2009384756")}
                              className="mt-1 w-full rounded-lg border px-3 py-2" />
                     </label>
                     <p className="text-xs text-nx-amber">
-                      {online ? "Paiement non vérifié par l'opérateur : il sera à rapprocher du relevé."
-                        : "Hors ligne : vérifiez le SMS de confirmation sur le téléphone du client. Référence à rapprocher du relevé."}
+                      {online ? tx("Paiement non vérifié par l'opérateur : il sera à rapprocher du relevé.")
+                        : tx("Hors ligne : vérifiez le SMS de confirmation sur le téléphone du client. Référence à rapprocher du relevé.")}
                     </p>
-                    {online && <button onClick={() => setManualRef(false)} className="text-xs text-nx-mute underline hover:text-nx-ink">Revenir au paiement par QR code</button>}
+                    {online && <button onClick={() => setManualRef(false)} className="text-xs text-nx-mute underline hover:text-nx-ink">{tx("Revenir au paiement par QR code")}</button>}
                   </>
                 )}
               </div>
             )}
             {method === "card" && (
               <label className="mt-4 block text-sm">
-                <span className="text-nx-mute">N° d&apos;autorisation (facultatif)</span>
+                <span className="text-nx-mute">{tx("N° d'autorisation (facultatif)")}</span>
                 <input value={reference} onChange={(e) => setReference(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" />
               </label>
             )}
 
             <button onClick={pay} disabled={!canPay}
                     className="mt-5 w-full rounded-xl bg-nx-cyan px-4 py-3.5 text-lg font-semibold text-nx-bg hover:shadow-glow disabled:opacity-40">
-              {busy ? "Enregistrement…" : useQr ? `Demander ${total ? htg(total) : ""} par ${PROVIDER_LABEL[provider]}` : `Encaisser ${total ? htg(total) : ""}`}
+              {busy ? tx("Enregistrement…") : useQr ? tx("Demander {0} par {1}", total ? htg(total) : "", PROVIDER_LABEL[provider]) : tx("Encaisser {0}", total ? htg(total) : "")}
             </button>
-            {!online && <p className="mt-2 text-center text-xs text-nx-amber">Hors ligne : la vente sera transmise au retour de la connexion.</p>}
+            {!online && <p className="mt-2 text-center text-xs text-nx-amber">{tx("Hors ligne : la vente sera transmise au retour de la connexion.")}</p>}
           </section>
 
           {receipt && (
             <section className={`rounded-xl border p-4 text-sm ${receipt.offline ? "border-nx-amber/40 bg-nx-amber/5" : "border-nx-ok/40 bg-nx-ok/5"}`} aria-live="polite">
               <div className={`font-semibold ${receipt.offline ? "text-nx-amber" : "text-nx-ok"}`}>
-                {receipt.offline ? "Vente enregistrée hors ligne" : "Vente enregistrée"}
+                {receipt.offline ? tx("Vente enregistrée hors ligne") : tx("Vente enregistrée")}
               </div>
               <div className="mt-1 font-mono text-xs text-nx-mute">{receipt.number}</div>
-              <div className="mt-2 flex justify-between"><span>Total</span><span className="tabular-nums">{htg(receipt.total)}</span></div>
+              <div className="mt-2 flex justify-between"><span>{tx("Total")}</span><span className="tabular-nums">{htg(receipt.total)}</span></div>
               {receipt.payments.map((p, i) => (
-                <div key={i} className="flex justify-between gap-2"><span>Paiement</span>
-                  <span className="text-right">{paymentLabel(p)}{p.reference ? <span className="block text-xs text-nx-mute">réf. {p.reference}</span> : null}</span></div>
+                <div key={i} className="flex justify-between gap-2"><span>{tx("Paiement")}</span>
+                  <span className="text-right">{paymentLabel(p)}{p.reference ? <span className="block text-xs text-nx-mute">{tx("réf.")} {p.reference}</span> : null}</span></div>
               ))}
-              {receipt.change > 0 && <div className="flex justify-between"><span>Monnaie rendue</span><span className="tabular-nums">{htg(receipt.change)}</span></div>}
+              {receipt.change > 0 && <div className="flex justify-between"><span>{tx("Monnaie rendue")}</span><span className="tabular-nums">{htg(receipt.change)}</span></div>}
               <button onClick={() => printReceipt(receipt, settings)}
                       className="mt-3 w-full rounded-lg border border-nx-line px-3 py-2 font-medium hover:border-nx-cyan hover:text-nx-cyan">
-                Imprimer le ticket
+                {tx("Imprimer le ticket")}
               </button>
             </section>
           )}
 
           {s && s.payments.length > 0 && (
             <section className="rounded-xl border border-nx-line bg-nx-panel p-4 text-sm">
-              <div className="mb-2 text-[10px] uppercase tracking-[0.16em] text-nx-mute">Encaissements de la session</div>
+              <div className="mb-2 text-[10px] uppercase tracking-[0.16em] text-nx-mute">{tx("Encaissements de la session")}</div>
               {s.payments.map((p) => <Row key={p.method} k={METHOD_LABEL[p.method] ?? p.method} v={htg(p.amount)} />)}
-              {pendingTotal > 0 && <Row k="Hors ligne (en attente)" v={htg(pendingTotal)} />}
+              {pendingTotal > 0 && <Row k={tx("Hors ligne (en attente)")} v={htg(pendingTotal)} />}
             </section>
           )}
         </aside>
@@ -861,7 +860,7 @@ function MobilePayModal({ provider, amount, sessionId, phone, label, onClose, on
     started.current = true;
     apiFetch<MobilePayment>("/api/v1/payments/mobile", {
       method: "POST", body: JSON.stringify({ provider, amount, cash_session_id: sessionId, phone: phone.trim() || null }),
-    }).then(setMp).catch((e) => setErr(isNetworkError(e) ? "Pas de connexion : prenez la référence à la main ou un autre moyen de paiement." : e?.message ?? "Erreur"));
+    }).then(setMp).catch((e) => setErr(isNetworkError(e) ? tx("Pas de connexion : prenez la référence à la main ou un autre moyen de paiement.") : e?.message ?? tx("Erreur")));
   }, [provider, amount, sessionId, phone]);
 
   const settle = useCallback(async (p: MobilePayment) => {
@@ -898,7 +897,7 @@ function MobilePayModal({ provider, amount, sessionId, phone, label, onClose, on
       const next = await apiFetch<MobilePayment>(`/api/v1/payments/mobile/${mp.id}/simulate`, { method: "POST", body: JSON.stringify({ outcome }) });
       setMp(next);
       if (next.status === "paid") settle(next);
-    } catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    } catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   }
 
   async function cancel() {
@@ -910,56 +909,56 @@ function MobilePayModal({ provider, amount, sessionId, phone, label, onClose, on
 
   const status = mp?.status;
   return (
-    <Modal title={`Paiement ${label}`} onClose={cancel}>
+    <Modal title={tx("Paiement {0}", label)} onClose={cancel}>
       <div className="space-y-4 text-sm">
         <div className="flex items-baseline justify-between">
-          <span className="text-nx-mute">Montant</span>
+          <span className="text-nx-mute">{tx("Montant")}</span>
           <strong className="text-2xl tabular-nums text-nx-cyan">{htg(amount)}</strong>
         </div>
         {err && <p className="rounded-lg border border-nx-hot/50 bg-nx-hot/10 px-3 py-2 text-nx-hot">{err}</p>}
-        {!mp && !err && <p className="text-nx-mute">Création de la demande de paiement…</p>}
+        {!mp && !err && <p className="text-nx-mute">{tx("Création de la demande de paiement…")}</p>}
         {mp && status === "pending" && (
           <>
             {mp.qr_svg && (
-              <div className="mx-auto w-56 rounded-xl p-2 [&>svg]:h-auto [&>svg]:w-full" aria-label="QR code de paiement"
+              <div className="mx-auto w-56 rounded-xl p-2 [&>svg]:h-auto [&>svg]:w-full" aria-label={tx("QR code de paiement")}
                    style={{ background: "#ffffff" }} dangerouslySetInnerHTML={{ __html: mp.qr_svg }} />
             )}
             <p className="text-center text-nx-mute">
-              Le client scanne ce code avec {label}{provider === "natcash" && phone ? " ou valide la demande reçue sur son téléphone" : ""}.
-              <br />Commande <span className="font-mono text-xs">{mp.order_id}</span>
-              {left != null && <> · expire dans {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</>}
+              {tx("Le client scanne ce code avec")} {label}{provider === "natcash" && phone ? tx(" ou valide la demande reçue sur son téléphone") : ""}.
+              <br />{tx("Commande")} <span className="font-mono text-xs">{mp.order_id}</span>
+              {left != null && <> {tx("· expire dans")} {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</>}
             </p>
             <p className="flex items-center justify-center gap-2 text-nx-cyan">
-              <span className="inline-block h-2 w-2 animate-pulseDot rounded-full bg-nx-cyan" aria-hidden /> En attente de la confirmation de {label}…
+              <span className="inline-block h-2 w-2 animate-pulseDot rounded-full bg-nx-cyan" aria-hidden /> {tx("En attente de la confirmation de")} {label}…
             </p>
             {mp.mode === "demo" && (
               <div className="rounded-lg border border-dashed border-nx-line p-3">
-                <div className="mb-2 text-xs text-nx-mute">Mode démo (aucun identifiant marchand) : simulez la réponse du client.</div>
+                <div className="mb-2 text-xs text-nx-mute">{tx("Mode démo (aucun identifiant marchand) : simulez la réponse du client.")}</div>
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => simulate("paid")} className="rounded-lg bg-nx-ok/90 px-3 py-2 font-semibold text-nx-bg">Le client paie</button>
-                  <button onClick={() => simulate("failed")} className="rounded-lg border border-nx-hot/60 px-3 py-2 text-nx-hot">Le client refuse</button>
+                  <button onClick={() => simulate("paid")} className="rounded-lg bg-nx-ok/90 px-3 py-2 font-semibold text-nx-bg">{tx("Le client paie")}</button>
+                  <button onClick={() => simulate("failed")} className="rounded-lg border border-nx-hot/60 px-3 py-2 text-nx-hot">{tx("Le client refuse")}</button>
                 </div>
               </div>
             )}
             {mp.mode !== "demo" && mp.payment_url && (
               <a href={mp.payment_url} target="_blank" rel="noreferrer" className="block text-center text-xs text-nx-mute underline">
-                Ouvrir la page de paiement {label}
+                {tx("Ouvrir la page de paiement")} {label}
               </a>
             )}
           </>
         )}
         {status === "paid" && (
           <p className="rounded-lg border border-nx-ok/50 bg-nx-ok/10 px-3 py-2 text-nx-ok">
-            Paiement confirmé{mp?.payer ? ` par ${mp.payer}` : ""}{mp?.transaction_id ? ` · transaction ${mp.transaction_id}` : ""}.
-            {recording ? " Enregistrement de la vente…" : ""}
+            {tx("Paiement confirmé")}{mp?.payer ? tx(" par {0}", mp.payer) : ""}{mp?.transaction_id ? tx(" · transaction {0}", mp.transaction_id) : ""}.
+            {recording ? tx(" Enregistrement de la vente…") : ""}
           </p>
         )}
         {status && ["failed", "expired", "cancelled"].includes(status) && (
-          <p className="rounded-lg border border-nx-hot/50 bg-nx-hot/10 px-3 py-2 text-nx-hot">{mp?.message ?? "Paiement non abouti."} Rien n&apos;a été encaissé.</p>
+          <p className="rounded-lg border border-nx-hot/50 bg-nx-hot/10 px-3 py-2 text-nx-hot">{mp?.message ?? tx("Paiement non abouti.")} {tx("Rien n'a été encaissé.")}</p>
         )}
         <button onClick={cancel} disabled={recording}
                 className="w-full rounded-lg border border-nx-line px-4 py-2 hover:border-nx-hot hover:text-nx-hot disabled:opacity-40">
-          {status === "pending" ? "Annuler la demande" : "Fermer"}
+          {status === "pending" ? tx("Annuler la demande") : tx("Fermer")}
         </button>
       </div>
     </Modal>
@@ -969,10 +968,10 @@ function MobilePayModal({ provider, amount, sessionId, phone, label, onClose, on
 /* ---------------------------------------------------------------- tickets */
 
 const SAMPLE: Receipt = {
-  number: "V-EXEMPLE", sold_at: new Date().toISOString(), offline: false, pharmacy: "Pharmacie", warehouse: "Officine",
-  address: null, cashier: "Caissier", register: "Caisse 1",
-  lines: [{ name: "Paracétamol 500 mg", quantity: 2, unit_price: 75, tax_rate: 0, promo: 0, total: 150 },
-          { name: "Gel hydroalcoolique 100 ml", quantity: 1, unit_price: 250, tax_rate: 10, promo: 25, total: 250 }],
+  number: "V-EXEMPLE", sold_at: new Date().toISOString(), offline: false, pharmacy: tx("Pharmacie"), warehouse: tx("Officine"),
+  address: null, cashier: tx("Caissier"), register: tx("Caisse 1"),
+  lines: [{ name: tx("Paracétamol 500 mg"), quantity: 2, unit_price: 75, tax_rate: 0, promo: 0, total: 150 },
+          { name: tx("Gel hydroalcoolique 100 ml"), quantity: 1, unit_price: 250, tax_rate: 10, promo: 25, total: 250 }],
   subtotal: 400, tax: 25, promo: 25, total: 400, rate: 131,
   payments: [{ method: "mobile", provider: "moncash", amount: 400, reference: "2009384756" }], tendered: null, change: 0,
 };
@@ -983,39 +982,38 @@ function SettingsModal({ settings, sample, onClose, onSave }: {
   const [v, setV] = useState<ReceiptSettings>(settings);
   const preview = sample ?? SAMPLE;
   return (
-    <Modal title="Tickets et imprimante" onClose={onClose} wide>
+    <Modal title={tx("Tickets et imprimante")} onClose={onClose} wide>
       <div className="grid gap-5 text-sm md:grid-cols-[1fr_300px]">
         <div className="space-y-3">
           <div>
-            <span className="text-nx-mute">Format du papier</span>
+            <span className="text-nx-mute">{tx("Format du papier")}</span>
             <div className="mt-1 grid grid-cols-3 gap-2">
-              {([["58", "Thermique 58 mm"], ["80", "Thermique 80 mm"], ["a4", "Feuille A4"]] as const).map(([k, l]) => (
+              {([["58", tx("Thermique 58 mm")], ["80", tx("Thermique 80 mm")], ["a4", tx("Feuille A4")]] as const).map(([k, l]) => (
                 <button key={k} onClick={() => setV({ ...v, paper: k })} aria-pressed={v.paper === k}
                         className={`rounded-lg border px-2 py-2 text-xs ${v.paper === k ? "border-nx-cyan bg-nx-cyan/10 text-nx-cyan" : "border-nx-line"}`}>{l}</button>
               ))}
             </div>
           </div>
-          <label className="block"><span className="text-nx-mute">Lignes d&apos;en-tête (téléphone, NIF, horaires…)</span>
+          <label className="block"><span className="text-nx-mute">{tx("Lignes d'en-tête (téléphone, NIF, horaires…)")}</span>
             <textarea rows={3} value={v.header} onChange={(e) => setV({ ...v, header: e.target.value })}
-                      placeholder={"Tél. 509 2222 0000\nNIF 000-000-000-0"} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
-          <label className="block"><span className="text-nx-mute">Message de bas de ticket</span>
+                      placeholder={tx("Tél. 509 2222 0000\nNIF 000-000-000-0")} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+          <label className="block"><span className="text-nx-mute">{tx("Message de bas de ticket")}</span>
             <textarea rows={3} value={v.footer} onChange={(e) => setV({ ...v, footer: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={v.autoPrint} onChange={(e) => setV({ ...v, autoPrint: e.target.checked })} />
-            Imprimer automatiquement après chaque vente</label>
+            {tx("Imprimer automatiquement après chaque vente")}</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={v.showUsd} onChange={(e) => setV({ ...v, showUsd: e.target.checked })} />
-            Afficher l&apos;équivalent en dollars</label>
+            {tx("Afficher l'équivalent en dollars")}</label>
           <p className="text-xs text-nx-mute">
-            Dans la fenêtre d&apos;impression, choisissez l&apos;imprimante du comptoir, marges « aucune » et décochez en-têtes et pieds de page
-            du navigateur. Ces réglages restent sur ce poste.
+            {tx("Dans la fenêtre d'impression, choisissez l'imprimante du comptoir, marges « aucune » et décochez en-têtes et pieds de page du navigateur. Ces réglages restent sur ce poste.")}
           </p>
           <div className="flex gap-2">
-            <button onClick={() => printReceipt(preview, v)} className="rounded-lg border border-nx-line px-4 py-2.5 hover:border-nx-cyan hover:text-nx-cyan">Imprimer un essai</button>
-            <button onClick={() => onSave(v)} className="flex-1 rounded-lg bg-nx-cyan px-4 py-2.5 font-semibold text-nx-bg">Enregistrer</button>
+            <button onClick={() => printReceipt(preview, v)} className="rounded-lg border border-nx-line px-4 py-2.5 hover:border-nx-cyan hover:text-nx-cyan">{tx("Imprimer un essai")}</button>
+            <button onClick={() => onSave(v)} className="flex-1 rounded-lg bg-nx-cyan px-4 py-2.5 font-semibold text-nx-bg">{tx("Enregistrer")}</button>
           </div>
         </div>
         <div>
-          <div className="mb-1 text-xs text-nx-mute">Aperçu</div>
-          <iframe title="Aperçu du ticket" srcDoc={receiptHtml(preview, v)}
+          <div className="mb-1 text-xs text-nx-mute">{tx("Aperçu")}</div>
+          <iframe title={tx("Aperçu du ticket")} srcDoc={receiptHtml(preview, v)}
                   className="h-[440px] w-full rounded-lg border border-nx-line bg-white" />
         </div>
       </div>
@@ -1027,24 +1025,24 @@ function JournalModal({ settings, onClose }: { settings: ReceiptSettings; onClos
   const [list, setList] = useState<Receipt[] | null>(null);
   useEffect(() => { recentReceipts<Receipt>(30).then(setList); }, []);
   return (
-    <Modal title="Derniers tickets de ce poste" onClose={onClose} wide>
-      {!list ? <p className="text-sm text-nx-mute">Chargement…</p> : list.length === 0 ? (
-        <p className="text-sm text-nx-mute">Aucun ticket enregistré sur ce poste.</p>
+    <Modal title={tx("Derniers tickets de ce poste")} onClose={onClose} wide>
+      {!list ? <p className="text-sm text-nx-mute">{tx("Chargement…")}</p> : list.length === 0 ? (
+        <p className="text-sm text-nx-mute">{tx("Aucun ticket enregistré sur ce poste.")}</p>
       ) : (
         <div className="max-h-[60vh] overflow-y-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-[10px] uppercase tracking-[0.16em] text-nx-mute">
-              <tr><th className="py-2">Ticket</th><th>Heure</th><th>Paiement</th><th className="text-right">Total</th><th /></tr>
+              <tr><th className="py-2">{tx("Ticket")}</th><th>{tx("Heure")}</th><th>{tx("Paiement")}</th><th className="text-right">{tx("Total")}</th><th /></tr>
             </thead>
             <tbody className="divide-y divide-nx-line/60">
               {list.map((r) => (
                 <tr key={r.number}>
-                  <td className="py-2 font-mono text-xs">{r.number}{r.offline && <span className="ml-2 rounded border border-nx-amber/50 px-1 font-sans text-[10px] text-nx-amber">hors ligne</span>}</td>
-                  <td className="text-nx-mute">{new Date(r.sold_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</td>
+                  <td className="py-2 font-mono text-xs">{r.number}{r.offline && <span className="ml-2 rounded border border-nx-amber/50 px-1 font-sans text-[10px] text-nx-amber">{tx("hors ligne")}</span>}</td>
+                  <td className="text-nx-mute">{new Date(r.sold_at).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" })}</td>
                   <td>{r.payments.map(paymentLabel).join(", ")}</td>
                   <td className="text-right tabular-nums">{htg(r.total)}</td>
                   <td className="pl-3 text-right">
-                    <button onClick={() => printReceipt(r, settings, { duplicate: true })} className="rounded border border-nx-line px-2 py-1 text-xs hover:border-nx-cyan hover:text-nx-cyan">Réimprimer</button>
+                    <button onClick={() => printReceipt(r, settings, { duplicate: true })} className="rounded border border-nx-line px-2 py-1 text-xs hover:border-nx-cyan hover:text-nx-cyan">{tx("Réimprimer")}</button>
                   </td>
                 </tr>
               ))}
@@ -1089,7 +1087,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
            className={`w-full ${wide ? "max-w-3xl" : "max-w-md"} rounded-xl border border-nx-line bg-nx-panel p-6 text-nx-ink shadow-glow`}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-nx-mute hover:text-nx-ink" aria-label="Fermer">✕</button>
+          <button onClick={onClose} className="text-nx-mute hover:text-nx-ink" aria-label={tx("Fermer")}>✕</button>
         </div>
         {children}
       </div>
@@ -1109,27 +1107,27 @@ function MovementModal({ session, onClose, onDone }: { session: CashSession; onC
         method: "POST", body: JSON.stringify({ direction, amount: Number(amount), reason }),
       });
       onDone();
-    } catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    } catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   }
   return (
-    <Modal title="Entrée ou sortie d'espèces" onClose={onClose}>
+    <Modal title={tx("Entrée ou sortie d'espèces")} onClose={onClose}>
       <div className="space-y-3 text-sm">
         <div className="grid grid-cols-2 gap-2">
           {(["out", "in"] as const).map((d) => (
             <button key={d} onClick={() => setDirection(d)}
                     className={`rounded-lg border px-3 py-2 ${direction === d ? "border-nx-cyan bg-nx-cyan/10 text-nx-cyan" : "border-nx-line"}`}>
-              {d === "out" ? "Sortie (dépôt banque…)" : "Entrée (appoint…)"}
+              {d === "out" ? tx("Sortie (dépôt banque…)") : tx("Entrée (appoint…)")}
             </button>
           ))}
         </div>
-        <label className="block"><span className="text-nx-mute">Montant (HTG)</span>
+        <label className="block"><span className="text-nx-mute">{tx("Montant (HTG)")}</span>
           <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
-        <label className="block"><span className="text-nx-mute">Motif</span>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="ex. Dépôt à la banque" className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
-        <p className="text-xs text-nx-mute">Une dépense (carburant, fournitures…) s&apos;enregistre plutôt dans Finance, en choisissant cette caisse : la sortie y est créée automatiquement.</p>
+        <label className="block"><span className="text-nx-mute">{tx("Motif")}</span>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tx("ex. Dépôt à la banque")} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+        <p className="text-xs text-nx-mute">{tx("Une dépense (carburant, fournitures…) s'enregistre plutôt dans Finance, en choisissant cette caisse : la sortie y est créée automatiquement.")}</p>
         {err && <p className="text-nx-hot">{err}</p>}
         <button onClick={save} disabled={!(Number(amount) > 0) || reason.trim().length < 2}
-                className="w-full rounded-lg bg-nx-cyan px-4 py-2.5 font-semibold text-nx-bg disabled:opacity-40">Enregistrer</button>
+                className="w-full rounded-lg bg-nx-cyan px-4 py-2.5 font-semibold text-nx-bg disabled:opacity-40">{tx("Enregistrer")}</button>
       </div>
     </Modal>
   );
@@ -1148,28 +1146,28 @@ function CloseModal({ session, blocked, onClose, onDone }: { session: CashSessio
         method: "POST", body: JSON.stringify({ counted_cash: Number(counted.replace(",", ".")), notes: notes.trim() || null }),
       });
       onDone();
-    } catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    } catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   }
   return (
-    <Modal title="Clôturer la caisse" onClose={onClose}>
+    <Modal title={tx("Clôturer la caisse")} onClose={onClose}>
       <div className="space-y-3 text-sm">
         <div className="flex justify-between rounded-lg border border-nx-line bg-nx-panel2 px-3 py-2">
-          <span className="text-nx-mute">Espèces attendues</span><strong className="tabular-nums">{htg(expected)}</strong>
+          <span className="text-nx-mute">{tx("Espèces attendues")}</span><strong className="tabular-nums">{htg(expected)}</strong>
         </div>
-        <label className="block"><span className="text-nx-mute">Espèces comptées (HTG)</span>
+        <label className="block"><span className="text-nx-mute">{tx("Espèces comptées (HTG)")}</span>
           <input autoFocus inputMode="decimal" value={counted} onChange={(e) => setCounted(e.target.value)}
                  className="mt-1 w-full rounded-lg border px-3 py-2 text-lg tabular-nums" /></label>
         {diff !== null && (
           <p className={diff === 0 ? "text-nx-ok" : Math.abs(diff) <= 5 ? "text-nx-amber" : "text-nx-hot"}>
-            {diff === 0 ? "Caisse juste." : `Écart : ${diff > 0 ? "+" : ""}${htg(diff)} ${diff > 0 ? "(excédent)" : "(manquant)"}`}
+            {diff === 0 ? tx("Caisse juste.") : tx("Écart : {0}{1} {2}", diff > 0 ? "+" : "", htg(diff), diff > 0 ? "(excédent)" : "(manquant)")}
           </p>
         )}
-        <label className="block"><span className="text-nx-mute">Justification {diff !== null && Math.abs(diff) > 5 ? "(obligatoire)" : "(facultatif)"}</span>
+        <label className="block"><span className="text-nx-mute">{tx("Justification")} {diff !== null && Math.abs(diff) > 5 ? "(obligatoire)" : "(facultatif)"}</span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
         {blocked && <p className="rounded-lg border border-nx-amber/50 bg-nx-amber/10 px-3 py-2 text-nx-amber">{blocked}</p>}
         {err && <p className="text-nx-hot">{err}</p>}
         <button onClick={close} disabled={counted === "" || !!blocked}
-                className="w-full rounded-lg bg-nx-hot px-4 py-2.5 font-semibold text-white disabled:opacity-40">Clôturer la session</button>
+                className="w-full rounded-lg bg-nx-hot px-4 py-2.5 font-semibold text-white disabled:opacity-40">{tx("Clôturer la session")}</button>
       </div>
     </Modal>
   );

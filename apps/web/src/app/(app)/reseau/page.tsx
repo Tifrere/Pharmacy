@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
@@ -35,7 +36,7 @@ export default function ReseauPage() {
       setData(d); setErr(null);
       setSel(Object.fromEntries(d.recommendations.map((r) => [key(r), r.priority <= 1])));
       setQty(Object.fromEntries(d.recommendations.map((r) => [key(r), String(r.quantity)])));
-    } catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    } catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -50,37 +51,37 @@ export default function ReseauPage() {
           from_warehouse_id: c.from_warehouse_id, to_warehouse_id: c.to_warehouse_id, item_type: c.item_type,
           item_id: c.item_id, batch_id: c.batch_id, quantity: Number(qty[key(c)].replace(",", ".")) })) }),
       });
-      setMsg(<>{r.transfers.length} transfert(s) créé(s) en brouillon. À expédier depuis <Link className="underline" href="/transfers">Transferts</Link>.</>);
+      setMsg(<>{r.transfers.length} {tx("transfert(s) créé(s) en brouillon. À expédier depuis")} <Link className="underline" href="/transfers">{tx("Transferts")}</Link>.</>);
       await load();
-    } catch (e: any) { setErr(e?.message ?? "Erreur"); } finally { setBusy(false); }
+    } catch (e: any) { setErr(e?.message ?? tx("Erreur")); } finally { setBusy(false); }
   };
 
   const t = data?.totals;
   return (
     <AppShell>
       <Page>
-        <Header section="Intelligence" title="Réseau multisite" sub="Comparaison des sites sur 30 jours et transferts recommandés entre sites"
-                right={<button className={btn} onClick={load}>Actualiser</button>} />
+        <Header section={tx("Intelligence")} title={tx("Réseau multisite")} sub={tx("Comparaison des sites sur 30 jours et transferts recommandés entre sites")}
+                right={<button className={btn} onClick={load}>{tx("Actualiser")}</button>} />
         {err && <Notice kind="error">{err}</Notice>}
         {msg && <Notice kind="ok">{msg}</Notice>}
         {t && (
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Tile label="Transferts recommandés" value={String(t.count)} sub="ligne(s) de lot" tone={t.count ? "amber" : "ok"} />
-            <Tile label="Valeur déplacée" value={htg(t.value)} sub="au coût des lots" />
-            <Tile label="Ruptures évitées" value={String(t.ruptures_avoided)} sub="sans commande fournisseur" tone={t.ruptures_avoided ? "ok" : undefined} />
-            <Tile label="Péremptions évitées" value={htg(t.expiry_value)} sub="lots envoyés là où ils se vendent" />
+            <Tile label={tx("Transferts recommandés")} value={String(t.count)} sub={tx("ligne(s) de lot")} tone={t.count ? "amber" : "ok"} />
+            <Tile label={tx("Valeur déplacée")} value={htg(t.value)} sub={tx("au coût des lots")} />
+            <Tile label={tx("Ruptures évitées")} value={String(t.ruptures_avoided)} sub={tx("sans commande fournisseur")} tone={t.ruptures_avoided ? "ok" : undefined} />
+            <Tile label={tx("Péremptions évitées")} value={htg(t.expiry_value)} sub={tx("lots envoyés là où ils se vendent")} />
           </section>
         )}
 
         {data && (
           <section>
-            <h2 className="mb-2 font-semibold">Comparaison des sites</h2>
+            <h2 className="mb-2 font-semibold">{tx("Comparaison des sites")}</h2>
             <div className="overflow-x-auto rounded-xl border border-nx-line bg-nx-panel">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs uppercase tracking-wide text-nx-mute">
                   <tr className="border-b border-nx-line">
-                    <th className="px-3 py-3">Site</th><th className="w-48">CA 30 j</th><th className="text-right">Marge</th><th className="text-right">Stock</th>
-                    <th className="text-right">Couverture</th><th className="text-right">Disponibilité</th><th className="text-right">Sous min</th><th className="px-3 text-right">Surstock + dormant</th>
+                    <th className="px-3 py-3">{tx("Site")}</th><th className="w-48">{tx("CA 30 j")}</th><th className="text-right">{tx("Marge")}</th><th className="text-right">{tx("Stock")}</th>
+                    <th className="text-right">{tx("Couverture")}</th><th className="text-right">{tx("Disponibilité")}</th><th className="text-right">{tx("Sous min")}</th><th className="px-3 text-right">{tx("Surstock + dormant")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-nx-line">
@@ -102,38 +103,38 @@ export default function ReseauPage() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-1 text-xs text-nx-mute">Disponibilité = part des articles demandés qui ne sont pas en rupture. Couverture = jours de ventes couverts par le stock au coût.</p>
+            <p className="mt-1 text-xs text-nx-mute">{tx("Disponibilité = part des articles demandés qui ne sont pas en rupture. Couverture = jours de ventes couverts par le stock au coût.")}</p>
           </section>
         )}
 
         {data && (
           <section className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">Transferts recommandés</h2>
+              <h2 className="font-semibold">{tx("Transferts recommandés")}</h2>
               <button className={btnMain} disabled={busy || chosen.length === 0} onClick={create}>
-                {busy ? "Création…" : `Créer ${chosen.length} ligne(s) en transferts brouillons`}
+                {busy ? tx("Création…") : tx("Créer {0} ligne(s) en transferts brouillons", chosen.length)}
               </button>
             </div>
-            {data.recommendations.length === 0 ? <Notice kind="ok">✓ Aucun transfert utile : les stocks sont équilibrés entre les sites.</Notice> : (
+            {data.recommendations.length === 0 ? <Notice kind="ok">{tx("✓ Aucun transfert utile : les stocks sont équilibrés entre les sites.")}</Notice> : (
               <div className="overflow-x-auto rounded-xl border border-nx-line bg-nx-panel">
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs uppercase tracking-wide text-nx-mute">
-                    <tr className="border-b border-nx-line"><th className="px-3 py-3" /><th>Article</th><th>Motif</th><th>De → vers</th><th>Lot</th><th className="text-right">Quantité</th><th className="px-3 text-right">Valeur</th></tr>
+                    <tr className="border-b border-nx-line"><th className="px-3 py-3" /><th>{tx("Article")}</th><th>{tx("Motif")}</th><th>{tx("De → vers")}</th><th>{tx("Lot")}</th><th className="text-right">{tx("Quantité")}</th><th className="px-3 text-right">{tx("Valeur")}</th></tr>
                   </thead>
                   <tbody className="divide-y divide-nx-line">
                     {data.recommendations.map((r) => {
                       const k = key(r);
                       return (
                         <tr key={k} className="align-top">
-                          <td className="px-3 py-2"><input type="checkbox" aria-label={`Sélectionner ${r.name} vers ${r.to}`} checked={!!sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.checked })} /></td>
+                          <td className="px-3 py-2"><input type="checkbox" aria-label={tx("Sélectionner {0} vers {1}", r.name, r.to)} checked={!!sel[k]} onChange={(e) => setSel({ ...sel, [k]: e.target.checked })} /></td>
                           <td className="py-2"><div className="font-medium">{r.name}</div>
-                            {r.regulated && <Pill cls="border-nx-amber/50 text-nx-amber" title="Sortie et entrée à inscrire au registre">réglementé : registre</Pill>}
+                            {r.regulated && <Pill cls="border-nx-amber/50 text-nx-amber" title={tx("Sortie et entrée à inscrire au registre")}>{tx("réglementé : registre")}</Pill>}
                             <div className="mt-0.5 max-w-md text-xs text-nx-mute">{r.reason}</div></td>
                           <td className="py-2"><Pill cls={r.kind === "peremption" ? "border-nx-amber/50 text-nx-amber" : r.priority === 0 ? "border-nx-hot/50 text-nx-hot" : "border-nx-cyan/40 text-nx-cyan"}>
-                            {r.kind === "peremption" ? "Péremption" : r.priority === 0 ? "Rupture" : "Équilibrage"}</Pill></td>
+                            {r.kind === "peremption" ? tx("Péremption") : r.priority === 0 ? tx("Rupture") : tx("Équilibrage")}</Pill></td>
                           <td className="py-2 text-xs">{r.from}<div className="text-nx-mute">→ {r.to}</div></td>
                           <td className="py-2 text-xs">{r.lot_number}<div className="text-nx-mute">exp. {r.expiry_date.slice(8, 10)}/{r.expiry_date.slice(5, 7)}/{r.expiry_date.slice(0, 4)}</div></td>
-                          <td className="py-2 text-right"><input aria-label={`Quantité ${r.name}`} value={qty[k] ?? ""} onChange={(e) => setQty({ ...qty, [k]: e.target.value })} className={`${input} w-20 text-right tabular-nums`} /></td>
+                          <td className="py-2 text-right"><input aria-label={tx("Quantité {0}", r.name)} value={qty[k] ?? ""} onChange={(e) => setQty({ ...qty, [k]: e.target.value })} className={`${input} w-20 text-right tabular-nums`} /></td>
                           <td className="px-3 py-2 text-right tabular-nums">{htg(r.value)}</td>
                         </tr>
                       );
@@ -142,7 +143,7 @@ export default function ReseauPage() {
                 </table>
               </div>
             )}
-            <p className="text-xs text-nx-mute">Lots choisis en FEFO avec au moins 30 jours de validité. Rien ne bouge avant l&apos;expédition par le site source.</p>
+            <p className="text-xs text-nx-mute">{tx("Lots choisis en FEFO avec au moins 30 jours de validité. Rien ne bouge avant l'expédition par le site source.")}</p>
           </section>
         )}
       </Page>

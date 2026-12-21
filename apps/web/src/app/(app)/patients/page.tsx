@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import DataTable, { Column } from "@/components/DataTable";
@@ -47,18 +48,18 @@ export default function PatientsPage() {
   }
 
   async function remove(row: Patient) {
-    if (!confirm(`Supprimer ${row.first_name} ${row.last_name} ?`)) return;
+    if (!confirm(tx("Supprimer {0} {1} ?", row.first_name, row.last_name))) return;
     await apiFetch(`/api/v1/patients/${row.id}`, { method: "DELETE" });
     await load();
   }
 
   const columns: Column<Patient>[] = [
-    { key: "last_name", label: "Nom" },
-    { key: "first_name", label: "Prénom" },
-    { key: "dob", label: "Naissance" },
-    { key: "phone", label: "Téléphone" },
-    { key: "email", label: "Email" },
-    { key: "insurance_id", label: "Assurance" },
+    { key: "last_name", label: tx("Nom") },
+    { key: "first_name", label: tx("Prénom") },
+    { key: "dob", label: tx("Naissance") },
+    { key: "phone", label: tx("Téléphone") },
+    { key: "email", label: tx("Email") },
+    { key: "insurance_id", label: tx("Assurance") },
   ];
 
   return (
@@ -66,19 +67,19 @@ export default function PatientsPage() {
       <div className="p-8 space-y-4">
         <header className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Patients</h1>
+            <h1 className="text-2xl font-bold">{tx("Patients")}</h1>
             <p className="text-sm text-slate-500">{total} patients</p>
           </div>
           <button
             className="bg-black text-white px-4 py-2 rounded"
             onClick={() => { setEditing({ first_name: "", last_name: "" }); setModalOpen(true); }}
           >
-            + Nouveau
+            {tx("+ Nouveau")}
           </button>
         </header>
         <input
           className="border p-2 rounded w-full max-w-sm"
-          placeholder="Rechercher…"
+          placeholder={tx("Rechercher…")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -88,19 +89,19 @@ export default function PatientsPage() {
           onEdit={(r) => { setEditing(r); setModalOpen(true); }}
           onDelete={remove}
         />
-        <CrudModal open={modalOpen} title={(editing as any)?.id ? "Éditer patient" : "Nouveau patient"} onClose={() => setModalOpen(false)}>
+        <CrudModal open={modalOpen} title={(editing as any)?.id ? tx("Éditer patient") : tx("Nouveau patient")} onClose={() => setModalOpen(false)}>
           {editing && (
             <div className="space-y-2">
-              <input className="border p-2 rounded w-full" placeholder="Prénom" value={editing.first_name ?? ""} onChange={(e) => setEditing({ ...editing, first_name: e.target.value })} />
-              <input className="border p-2 rounded w-full" placeholder="Nom" value={editing.last_name ?? ""} onChange={(e) => setEditing({ ...editing, last_name: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder={tx("Prénom")} value={editing.first_name ?? ""} onChange={(e) => setEditing({ ...editing, first_name: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder={tx("Nom")} value={editing.last_name ?? ""} onChange={(e) => setEditing({ ...editing, last_name: e.target.value })} />
               <input className="border p-2 rounded w-full" type="date" value={editing.dob ?? ""} onChange={(e) => setEditing({ ...editing, dob: e.target.value || null })} />
-              <input className="border p-2 rounded w-full" placeholder="Téléphone" value={editing.phone ?? ""} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
-              <input className="border p-2 rounded w-full" placeholder="Email" value={editing.email ?? ""} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
-              <input className="border p-2 rounded w-full" placeholder="Adresse" value={editing.address ?? ""} onChange={(e) => setEditing({ ...editing, address: e.target.value })} />
-              <input className="border p-2 rounded w-full" placeholder="N° assurance" value={editing.insurance_id ?? ""} onChange={(e) => setEditing({ ...editing, insurance_id: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder={tx("Téléphone")} value={editing.phone ?? ""} onChange={(e) => setEditing({ ...editing, phone: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder={tx("Email")} value={editing.email ?? ""} onChange={(e) => setEditing({ ...editing, email: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder={tx("Adresse")} value={editing.address ?? ""} onChange={(e) => setEditing({ ...editing, address: e.target.value })} />
+              <input className="border p-2 rounded w-full" placeholder={tx("N° assurance")} value={editing.insurance_id ?? ""} onChange={(e) => setEditing({ ...editing, insurance_id: e.target.value })} />
               <div className="flex justify-end gap-2 pt-2">
-                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>Annuler</button>
-                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>Enregistrer</button>
+                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>{tx("Annuler")}</button>
+                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>{tx("Enregistrer")}</button>
               </div>
             </div>
           )}

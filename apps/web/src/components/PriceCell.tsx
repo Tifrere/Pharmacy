@@ -1,13 +1,14 @@
+import { tx, locale } from "@/lib/i18n";
 import Link from "next/link";
 
-const fmt = (v: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(v);
+const fmt = (v: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2 }).format(v);
 
 /** Prix public appliqué aujourd'hui (HTG, hors taxes), promotion en cours, ou lien vers l'écran Prix. */
 export default function PriceCell({ price, promo }: { price?: number | null; promo?: number | null }) {
   if (price === null || price === undefined) {
     return (
-      <Link href="/prix" className="whitespace-nowrap text-xs text-nx-amber hover:underline" title="Sans prix, l'article ne peut pas être vendu">
-        ▲ Sans prix
+      <Link href="/prix" className="whitespace-nowrap text-xs text-nx-amber hover:underline" title={tx("Sans prix, l'article ne peut pas être vendu")}>
+        {tx("▲ Sans prix")}
       </Link>
     );
   }

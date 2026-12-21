@@ -1,4 +1,5 @@
 import { getFreshToken, tryRefresh } from "./auth";
+import { getLang, tx } from "@/lib/i18n";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -15,6 +16,7 @@ export class ApiError extends Error {
 async function doFetch(path: string, opts: Opts, token: string | null) {
   const headers = new Headers(opts.headers);
   headers.set("Content-Type", "application/json");
+  headers.set("Accept-Language", getLang());
   if (token) headers.set("Authorization", `Bearer ${token}`);
   return fetch(`${API}${path}`, { ...opts, headers });
 }
@@ -29,7 +31,7 @@ export async function apiFetch<T = any>(path: string, opts: Opts = {}): Promise<
       res = await doFetch(path, opts, newToken);
     } else {
       if (typeof window !== "undefined") window.location.href = "/login";
-      throw new Error("Session expirée");
+      throw new Error(tx("Session expirée"));
     }
   }
 
@@ -38,7 +40,7 @@ export async function apiFetch<T = any>(path: string, opts: Opts = {}): Promise<
     const detail = typeof body.detail === "string" ? body.detail : undefined;
     const msg =
       res.status === 403
-        ? `Action non autorisée : ${detail ?? "permission manquante"}`
+        ? tx("Action non autorisée : {0}", detail ?? "permission manquante")
         : detail ?? `HTTP ${res.status}`;
     throw new ApiError(msg, res.status);
   }

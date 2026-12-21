@@ -1,4 +1,5 @@
 "use client";
+import { getLang, setLang as setUiLang, tx } from "@/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AppShell from "@/components/AppShell";
 import DashboardView from "@/components/dashboard/DashboardView";
@@ -25,7 +26,8 @@ function usePref<T extends string>(key: string, initial: T): [T, (v: T) => void]
 }
 
 export default function DashboardPage() {
-  const [lang, setLang] = usePref<Lang>("nx.lang", "fr");
+  const lang: Lang = getLang();
+  const setLang = (l: Lang) => setUiLang(l);
   const [currency, setCurrency] = usePref<Currency>("nx.currency", "HTG");
   const [daysPref, setDaysPref] = usePref<string>("nx.dashboard.days", "30");
   const [warehouseId, setWarehouseId] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function DashboardPage() {
         setErr(null);
       }
     } catch (e: any) {
-      if (id === reqId.current) setErr(e?.message ?? "Erreur");
+      if (id === reqId.current) setErr(e?.message ?? tx("Erreur"));
     } finally {
       if (id === reqId.current) setRefreshing(false);
     }

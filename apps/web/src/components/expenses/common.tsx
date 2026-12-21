@@ -1,4 +1,5 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 /* Module Dépenses : types, formats et petits éléments partagés. */
 import { useEffect } from "react";
 import { API } from "@/lib/api";
@@ -33,17 +34,17 @@ export type Detail = Expense & {
   history: { at: string; action: string; by: string | null; payload: Record<string, unknown> }[];
 };
 
-const nf = (d = 0) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const nf = (d = 0) => new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 export const htg = (v: number | null | undefined) => (v == null ? "—" : `${nf(0).format(v)} HTG`);
 export const money = (v: number, cur: string) => (cur === "HTG" ? htg(v) : `${nf(2).format(v)} ${cur}`);
 export const kG = (v: number) => (Math.abs(v) >= 1_000_000 ? `${nf(1).format(v / 1e6)} M` : Math.abs(v) >= 1000 ? `${nf(0).format(v / 1000)} k` : nf(0).format(v));
 export const pct = (v: number | null | undefined) => (v == null ? "—" : `${nf(1).format(v)} %`);
-export const dfr = (iso: string | null | undefined) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("fr-FR") : "—");
+export const dfr = (iso: string | null | undefined) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(locale()) : "—");
 export const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-export const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+export const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2026, i, 15).toLocaleDateString(locale(), { month: "short" }));
 
 export const STATUS_STYLE: Record<string, string> = {
   draft: "border-nx-line text-nx-mute", pending: "border-nx-amber/60 text-nx-amber", validated: "border-nx-cyan/50 text-nx-cyan",
@@ -74,7 +75,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
            className={`my-8 w-full ${wide ? "max-w-4xl" : "max-w-xl"} rounded-xl border border-nx-line bg-nx-panel p-6 text-nx-ink shadow-glow`}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="text-nx-mute hover:text-nx-ink" aria-label="Fermer">✕</button>
+          <button onClick={onClose} className="text-nx-mute hover:text-nx-ink" aria-label={tx("Fermer")}>✕</button>
         </div>
         {children}
       </div>

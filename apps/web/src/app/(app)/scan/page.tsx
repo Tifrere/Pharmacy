@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useState } from "react";
 import AppShell from "@/components/AppShell";
 import BarcodeScanner from "@/components/BarcodeScanner";
@@ -47,15 +48,15 @@ export default function ScanPage() {
     <AppShell>
       <div className="p-8 max-w-2xl space-y-6">
         <header>
-          <h1 className="text-2xl font-bold">Scanner</h1>
+          <h1 className="text-2xl font-bold">{tx("Scanner")}</h1>
           <p className="text-sm text-slate-500">
-            Scannez un emplacement, un médicament, un produit ou un lot.
+            {tx("Scannez un emplacement, un médicament, un produit ou un lot.")}
           </p>
         </header>
 
         <BarcodeScanner onScan={handleScan} />
 
-        {loading && <p className="text-slate-500">Recherche…</p>}
+        {loading && <p className="text-slate-500">{tx("Recherche…")}</p>}
         {err && <p className="text-red-600">{err}</p>}
         {result && <ResultCard result={result} />}
       </div>
@@ -67,7 +68,7 @@ function ResultCard({ result }: { result: ScanResult }) {
   if (result.kind === "unknown") {
     return (
       <div className="border rounded p-4 bg-yellow-50">
-        <p className="font-medium">Code non reconnu</p>
+        <p className="font-medium">{tx("Code non reconnu")}</p>
         <p className="text-sm text-slate-600 font-mono">{result.code}</p>
       </div>
     );
@@ -75,10 +76,10 @@ function ResultCard({ result }: { result: ScanResult }) {
   if (result.kind === "location") {
     return (
       <div className="border rounded p-4 space-y-1">
-        <p className="font-medium">Emplacement {result.location_code}</p>
+        <p className="font-medium">{tx("Emplacement")} {result.location_code}</p>
         <p className="text-sm text-slate-600">{result.location_name}</p>
-        <p className="text-sm">Entrepôt : {result.warehouse_name}</p>
-        {result.is_blocked && <p className="text-red-600 text-sm">⛔ Bloqué</p>}
+        <p className="text-sm">{tx("Entrepôt :")} {result.warehouse_name}</p>
+        {result.is_blocked && <p className="text-red-600 text-sm">{tx("⛔ Bloqué")}</p>}
       </div>
     );
   }
@@ -88,15 +89,15 @@ function ResultCard({ result }: { result: ScanResult }) {
     <div className="border rounded p-4 space-y-3">
       <div>
         <p className="font-medium">
-          {result.kind === "batch" ? `Lot ${(result as any).lot_number}` : (result as any).name}
+          {result.kind === "batch" ? tx("Lot {0}", (result as any).lot_number) : (result as any).name}
         </p>
         <p className="text-sm text-slate-500">
-          {result.kind === "batch" && <>Expire : {(result as any).expiry_date} · </>}
-          Disponible : <span className="font-medium">{(result as any).available_quantity}</span>
-          {" "}(total {(result as any).total_quantity}, réservé {(result as any).reserved_quantity ?? 0})
+          {result.kind === "batch" && <>{tx("Expire :")} {(result as any).expiry_date} · </>}
+          {tx("Disponible :")} <span className="font-medium">{(result as any).available_quantity}</span>
+          {" "}(total {(result as any).total_quantity}{tx(", réservé")} {(result as any).reserved_quantity ?? 0})
         </p>
         {(result as any).is_controlled && (
-          <p className="text-xs text-red-600">Médicament réglementé</p>
+          <p className="text-xs text-red-600">{tx("Médicament réglementé")}</p>
         )}
       </div>
 
@@ -104,10 +105,10 @@ function ResultCard({ result }: { result: ScanResult }) {
         <table className="w-full text-sm border-t">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              <th className="text-left px-2 py-1">Lot</th>
-              <th className="text-left px-2 py-1">Péremption</th>
-              <th className="text-left px-2 py-1">Qté</th>
-              <th className="text-left px-2 py-1">Emplacement</th>
+              <th className="text-left px-2 py-1">{tx("Lot")}</th>
+              <th className="text-left px-2 py-1">{tx("Péremption")}</th>
+              <th className="text-left px-2 py-1">{tx("Qté")}</th>
+              <th className="text-left px-2 py-1">{tx("Emplacement")}</th>
             </tr>
           </thead>
           <tbody>

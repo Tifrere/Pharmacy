@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
 import type { Dict } from "@/lib/dashboard/i18n";
@@ -337,7 +338,7 @@ export function RateControl({
       await onSave(v);
       setMsg(t.rateSaved);
     } catch (err: any) {
-      setMsg(err?.message ?? "Erreur");
+      setMsg(err?.message ?? tx("Erreur"));
     } finally {
       setBusy(false);
     }

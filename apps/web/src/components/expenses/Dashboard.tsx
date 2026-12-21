@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 /* Tableau de bord des dépenses : indicateurs, répartition, évolution mensuelle et budget, échéances, copilote. */
 import { useState } from "react";
 import { Notice, Pill, Tile } from "@/components/intel/ui";
@@ -26,22 +27,22 @@ const CYAN = "#22d3ee";
 /** Répartition par catégorie : barres classées, repère du budget, dépassement signalé en texte. */
 function CategoryBars({ rows }: { rows: Dash["by_category"] }) {
   const max = Math.max(1, ...rows.map((r) => Math.max(r.amount, r.budget)));
-  if (!rows.length) return <p className="text-sm text-nx-mute">Aucune dépense ce mois-ci.</p>;
+  if (!rows.length) return <p className="text-sm text-nx-mute">{tx("Aucune dépense ce mois-ci.")}</p>;
   return (
     <ul className="space-y-2.5">
       {rows.map((r) => {
         const over = r.budget > 0 && r.amount > r.budget;
         return (
-          <li key={r.category} title={`${r.label} : ${htg(r.amount)}${r.budget ? ` sur ${htg(r.budget)} budgétés` : " (pas de budget)"}`}>
+          <li key={r.category} title={`${r.label} : ${htg(r.amount)}${r.budget ? tx(" sur {0} budgétés", htg(r.budget)) : tx(" (pas de budget)")}`}>
             <div className="flex items-baseline justify-between gap-2 text-sm">
               <span className="truncate">{r.label}</span>
               <span className="whitespace-nowrap tabular-nums">
                 {htg(r.amount)}
                 {r.budget > 0 ? (
                   <span className={`ml-2 text-xs ${over ? "text-nx-hot" : "text-nx-mute"}`}>
-                    {over ? `▲ ${pct(r.pct_budget)} du budget` : pct(r.pct_budget)}
+                    {over ? tx("▲ {0} du budget", pct(r.pct_budget)) : pct(r.pct_budget)}
                   </span>
-                ) : <span className="ml-2 text-xs text-nx-mute">sans budget</span>}
+                ) : <span className="ml-2 text-xs text-nx-mute">{tx("sans budget")}</span>}
               </span>
             </div>
             <div className="relative mt-1 h-2 rounded bg-nx-line/40">
@@ -54,9 +55,9 @@ function CategoryBars({ rows }: { rows: Dash["by_category"] }) {
         );
       })}
       <li className="flex items-center gap-4 pt-1 text-[11px] text-nx-mute">
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: CYAN }} />Réalisé</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-3 w-0.5 bg-nx-ink/80" />Budget</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: "#f87171" }} />Dépassement</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: CYAN }} />{tx("Réalisé")}</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-3 w-0.5 bg-nx-ink/80" />{tx("Budget")}</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: "#f87171" }} />{tx("Dépassement")}</span>
       </li>
     </ul>
   );
@@ -75,7 +76,7 @@ function MonthlyChart({ rows }: { rows: Dash["monthly"] }) {
   const h = hover !== null ? rows[hover] : null;
   return (
     <div className="relative">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Dépenses mensuelles et budget sur 12 mois"
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={tx("Dépenses mensuelles et budget sur 12 mois")}
            onMouseLeave={() => setHover(null)}>
         {ticks.map((t, i) => (
           <g key={i}>
@@ -108,14 +109,14 @@ function MonthlyChart({ rows }: { rows: Dash["monthly"] }) {
         <div className="pointer-events-none absolute top-2 rounded border border-nx-line bg-nx-bg/95 px-3 py-2 text-xs shadow"
              style={{ left: `${Math.min(70, ((L + step * hover) / W) * 100)}%` }}>
           <div className="font-medium">{MONTHS[Number(h.month.slice(5, 7)) - 1]} {h.month.slice(0, 4)}</div>
-          <div className="tabular-nums">Réalisé : {htg(h.actual)}</div>
-          <div className="tabular-nums text-nx-mute">Budget : {h.budget ? htg(h.budget) : "—"}</div>
-          {h.budget > 0 && <div className="tabular-nums text-nx-mute">Écart : {htg(h.actual - h.budget)}</div>}
+          <div className="tabular-nums">{tx("Réalisé :")} {htg(h.actual)}</div>
+          <div className="tabular-nums text-nx-mute">{tx("Budget :")} {h.budget ? htg(h.budget) : "—"}</div>
+          {h.budget > 0 && <div className="tabular-nums text-nx-mute">{tx("Écart :")} {htg(h.actual - h.budget)}</div>}
         </div>
       )}
       <div className="mt-1 flex gap-4 text-[11px] text-nx-mute">
-        <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: CYAN }} />Dépenses</span>
-        {hasBudget && <span className="flex items-center gap-1"><svg width="18" height="4"><line x1="0" x2="18" y1="2" y2="2" stroke="#94a3b8" strokeWidth="2" strokeDasharray="5 4" /></svg>Budget</span>}
+        <span className="flex items-center gap-1"><span className="inline-block h-2 w-4 rounded" style={{ background: CYAN }} />{tx("Dépenses")}</span>
+        {hasBudget && <span className="flex items-center gap-1"><svg width="18" height="4"><line x1="0" x2="18" y1="2" y2="2" stroke="#94a3b8" strokeWidth="2" strokeDasharray="5 4" /></svg>{tx("Budget")}</span>}
       </div>
     </div>
   );
@@ -129,11 +130,11 @@ function Meter({ value, alertPct }: { value: number | null; alertPct: number }) 
     <div>
       <div className={`text-4xl font-semibold tabular-nums ${tone}`}>{value == null ? "—" : pct(value)}</div>
       <div className="mt-1 text-xs text-nx-mute">
-        {value == null ? "Aucun budget pour ce mois" : v >= 100 ? "Budget dépassé" : v >= alertPct ? `Seuil d'alerte (${alertPct} %) atteint` : "Dans le budget"}
+        {value == null ? tx("Aucun budget pour ce mois") : v >= 100 ? tx("Budget dépassé") : v >= alertPct ? tx("Seuil d'alerte ({0} %) atteint", alertPct) : tx("Dans le budget")}
       </div>
       <div className="relative mt-3 h-3 rounded bg-nx-line/40">
         <div className="h-3 rounded" style={{ width: `${Math.min(100, v)}%`, background: bar }} />
-        <div className="absolute -top-1 h-5 w-0.5 bg-nx-ink/70" style={{ left: `${alertPct}%` }} title={`Seuil d'alerte ${alertPct} %`} />
+        <div className="absolute -top-1 h-5 w-0.5 bg-nx-ink/70" style={{ left: `${alertPct}%` }} title={tx("Seuil d'alerte {0} %", alertPct)} />
       </div>
     </div>
   );
@@ -156,35 +157,35 @@ export default function Dashboard({ d, alertPct, onOpen, onTab }: {
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <Tile label="Total du mois" value={htg(k.total)} sub={`${k.pending_approval} à valider · ${k.drafts} brouillon(s)`} />
-        <Tile label="Payées" value={htg(k.paid)} tone="ok" />
-        <Tile label="Impayées" value={htg(k.unpaid)} tone={k.unpaid > 0 ? "amber" : undefined} />
-        <Tile label="Budget mensuel" value={k.budget ? htg(k.budget) : "—"} />
-        <Tile label="Charges fixes" value={htg(k.fixed)} sub={k.total ? pct((k.fixed / k.total) * 100) : undefined} />
-        <Tile label="Charges variables" value={htg(k.variable)} sub={k.total ? pct((k.variable / k.total) * 100) : undefined} />
+        <Tile label={tx("Total du mois")} value={htg(k.total)} sub={tx("{0} à valider · {1} brouillon(s)", k.pending_approval, k.drafts)} />
+        <Tile label={tx("Payées")} value={htg(k.paid)} tone="ok" />
+        <Tile label={tx("Impayées")} value={htg(k.unpaid)} tone={k.unpaid > 0 ? "amber" : undefined} />
+        <Tile label={tx("Budget mensuel")} value={k.budget ? htg(k.budget) : "—"} />
+        <Tile label={tx("Charges fixes")} value={htg(k.fixed)} sub={k.total ? pct((k.fixed / k.total) * 100) : undefined} />
+        <Tile label={tx("Charges variables")} value={htg(k.variable)} sub={k.total ? pct((k.variable / k.total) * 100) : undefined} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <div className="xl:col-span-2"><Card title="Évolution mensuelle et budget"><MonthlyChart rows={d.monthly} /></Card></div>
-        <Card title="Exécution budgétaire">
+        <div className="xl:col-span-2"><Card title={tx("Évolution mensuelle et budget")}><MonthlyChart rows={d.monthly} /></Card></div>
+        <Card title={tx("Exécution budgétaire")}>
           <Meter value={k.execution_pct} alertPct={alertPct} />
           <div className="mt-4 space-y-1 text-sm">
-            <div className="flex justify-between"><span className="text-nx-mute">Réalisé</span><span className="tabular-nums">{htg(k.total)}</span></div>
-            <div className="flex justify-between"><span className="text-nx-mute">Budget</span><span className="tabular-nums">{k.budget ? htg(k.budget) : "—"}</span></div>
-            {k.budget > 0 && <div className="flex justify-between"><span className="text-nx-mute">Reste</span><span className="tabular-nums">{htg(k.budget - k.total)}</span></div>}
+            <div className="flex justify-between"><span className="text-nx-mute">{tx("Réalisé")}</span><span className="tabular-nums">{htg(k.total)}</span></div>
+            <div className="flex justify-between"><span className="text-nx-mute">{tx("Budget")}</span><span className="tabular-nums">{k.budget ? htg(k.budget) : "—"}</span></div>
+            {k.budget > 0 && <div className="flex justify-between"><span className="text-nx-mute">{tx("Reste")}</span><span className="tabular-nums">{htg(k.budget - k.total)}</span></div>}
           </div>
           <div className="mt-4 border-t border-nx-line pt-3">
-            <div className="mb-1 text-xs text-nx-mute">Sorties de trésorerie du mois</div>
+            <div className="mb-1 text-xs text-nx-mute">{tx("Sorties de trésorerie du mois")}</div>
             {d.outflows.length ? d.outflows.map((o) => (
               <div key={o.method} className="flex justify-between text-sm"><span>{o.label}</span><span className="tabular-nums">{htg(o.amount)}</span></div>
-            )) : <div className="text-sm text-nx-mute">Aucun paiement.</div>}
+            )) : <div className="text-sm text-nx-mute">{tx("Aucun paiement.")}</div>}
           </div>
         </Card>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <Card title="Répartition par catégorie"><CategoryBars rows={d.by_category} /></Card>
-        <Card title="Copilote dépenses">
+        <Card title={tx("Répartition par catégorie")}><CategoryBars rows={d.by_category} /></Card>
+        <Card title={tx("Copilote dépenses")}>
           <ul className="space-y-3">
             {d.insights.map((i, n) => (
               <li key={n} className="rounded-lg border border-nx-line bg-nx-bg/40 p-3">
@@ -194,58 +195,58 @@ export default function Dashboard({ d, alertPct, onOpen, onTab }: {
                 <p className="mt-0.5 text-sm text-nx-ink/90">{i.text}</p>
               </li>
             ))}
-            {!d.insights.length && <li className="text-sm text-nx-mute">Pas d'observation particulière ce mois-ci.</li>}
+            {!d.insights.length && <li className="text-sm text-nx-mute">{tx("Pas d'observation particulière ce mois-ci.")}</li>}
           </ul>
-          <p className="mt-3 text-[11px] text-nx-mute">Observations calculées sur vos données. Elles ne déclenchent aucune action seules.</p>
+          <p className="mt-3 text-[11px] text-nx-mute">{tx("Observations calculées sur vos données. Elles ne déclenchent aucune action seules.")}</p>
         </Card>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <Card title="Échéances" right={<button className="text-xs text-nx-cyan hover:underline" onClick={() => onTab("due")}>Tout voir</button>}>
-          <div className="mb-2 text-sm">À payer d'ici 7 jours : <b className="tabular-nums">{htg(d.due_total)}</b></div>
+        <Card title={tx("Échéances")} right={<button className="text-xs text-nx-cyan hover:underline" onClick={() => onTab("due")}>{tx("Tout voir")}</button>}>
+          <div className="mb-2 text-sm">{tx("À payer d'ici 7 jours :")} <b className="tabular-nums">{htg(d.due_total)}</b></div>
           <ul className="divide-y divide-nx-line/60">
             {d.due.slice(0, 6).map((e) => (
               <li key={e.id}>
                 <button className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm hover:text-nx-cyan" onClick={() => onOpen(e.id)}>
                   <span className="min-w-0">
                     <span className="block truncate">{e.description}</span>
-                    <span className={`text-xs ${e.overdue ? "text-nx-hot" : "text-nx-mute"}`}>{e.overdue ? "En retard · " : ""}{dfr(e.due_date)}</span>
+                    <span className={`text-xs ${e.overdue ? "text-nx-hot" : "text-nx-mute"}`}>{e.overdue ? tx("En retard · ") : ""}{dfr(e.due_date)}</span>
                   </span>
                   <span className="whitespace-nowrap tabular-nums">{htg(e.remaining)}</span>
                 </button>
               </li>
             ))}
-            {!d.due.length && <li className="py-2 text-sm text-nx-mute">Rien à payer.</li>}
+            {!d.due.length && <li className="py-2 text-sm text-nx-mute">{tx("Rien à payer.")}</li>}
           </ul>
         </Card>
-        <Card title="Dépenses à vérifier">
+        <Card title={tx("Dépenses à vérifier")}>
           <ul className="space-y-2">
             {d.anomalies.map((a, n) => (
               <li key={n}>
                 <button className="w-full text-left text-sm hover:text-nx-cyan" onClick={() => onOpen(a.expense_id)}>
                   <Pill cls={a.severity === "warning" ? "border-nx-amber/60 text-nx-amber" : "border-nx-line text-nx-mute"}>
-                    {a.severity === "warning" ? "À vérifier" : "Info"}
+                    {a.severity === "warning" ? tx("À vérifier") : tx("Info")}
                   </Pill>{" "}
                   {a.title}
                   <span className="block text-xs text-nx-mute">{a.detail}</span>
                 </button>
               </li>
             ))}
-            {!d.anomalies.length && <li className="text-sm text-nx-mute">Aucune anomalie détectée.</li>}
+            {!d.anomalies.length && <li className="text-sm text-nx-mute">{tx("Aucune anomalie détectée.")}</li>}
           </ul>
         </Card>
-        <Card title="Compte de résultat simplifié">
+        <Card title={tx("Compte de résultat simplifié")}>
           <table className="w-full text-sm">
             <tbody className="tabular-nums">
-              <tr><td className="py-0.5">Chiffre d'affaires net</td><td className="text-right">{htg(p.revenue)}</td></tr>
-              <tr><td className="py-0.5 text-nx-mute">− Coût des marchandises vendues</td><td className="text-right text-nx-mute">{htg(p.cost_of_goods)}</td></tr>
-              <tr className="font-semibold"><td className="py-0.5">= Marge brute</td><td className="text-right">{htg(p.gross_margin)}</td></tr>
-              <tr><td className="py-0.5 text-nx-mute">− Charges d'exploitation</td><td className="text-right text-nx-mute">{htg(p.operating_expenses)}</td></tr>
+              <tr><td className="py-0.5">{tx("Chiffre d'affaires net")}</td><td className="text-right">{htg(p.revenue)}</td></tr>
+              <tr><td className="py-0.5 text-nx-mute">{tx("− Coût des marchandises vendues")}</td><td className="text-right text-nx-mute">{htg(p.cost_of_goods)}</td></tr>
+              <tr className="font-semibold"><td className="py-0.5">{tx("= Marge brute")}</td><td className="text-right">{htg(p.gross_margin)}</td></tr>
+              <tr><td className="py-0.5 text-nx-mute">{tx("− Charges d'exploitation")}</td><td className="text-right text-nx-mute">{htg(p.operating_expenses)}</td></tr>
               <tr className={`border-t border-nx-line font-semibold ${p.operating_result < 0 ? "text-nx-hot" : "text-nx-ok"}`}>
-                <td className="py-1">= Résultat d'exploitation</td><td className="text-right">{htg(p.operating_result)}</td></tr>
-              <tr><td className="py-0.5 text-xs text-nx-mute">Taux de marge brute</td><td className="text-right text-xs">{pct(p.gross_margin_pct)}</td></tr>
-              <tr><td className="py-0.5 text-xs text-nx-mute">Taux de marge d'exploitation</td><td className="text-right text-xs">{pct(p.operating_margin_pct)}</td></tr>
-              {p.break_even_revenue != null && <tr><td className="py-0.5 text-xs text-nx-mute">Seuil de rentabilité (CA)</td><td className="text-right text-xs">{htg(p.break_even_revenue)}</td></tr>}
+                <td className="py-1">{tx("= Résultat d'exploitation")}</td><td className="text-right">{htg(p.operating_result)}</td></tr>
+              <tr><td className="py-0.5 text-xs text-nx-mute">{tx("Taux de marge brute")}</td><td className="text-right text-xs">{pct(p.gross_margin_pct)}</td></tr>
+              <tr><td className="py-0.5 text-xs text-nx-mute">{tx("Taux de marge d'exploitation")}</td><td className="text-right text-xs">{pct(p.operating_margin_pct)}</td></tr>
+              {p.break_even_revenue != null && <tr><td className="py-0.5 text-xs text-nx-mute">{tx("Seuil de rentabilité (CA)")}</td><td className="text-right text-xs">{htg(p.break_even_revenue)}</td></tr>}
             </tbody>
           </table>
           <Notice>{p.note}</Notice>

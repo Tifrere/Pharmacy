@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -36,7 +37,7 @@ export default function SimulationPage() {
 
   const run = useCallback(async (params: Params) => {
     try { setRes(await apiFetch<Result>("/api/v1/intelligence/simulation/run", { method: "POST", body: JSON.stringify(params) })); setErr(null); }
-    catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   }, []);
   useEffect(() => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => run(p), 350); return () => window.clearTimeout(timer.current); }, [p, run]);
   const loadScenarios = useCallback(() => apiFetch<Scenario[]>("/api/v1/intelligence/simulation/scenarios").then(setScenarios).catch(() => {}), []);
@@ -44,8 +45,8 @@ export default function SimulationPage() {
 
   const set = (k: keyof Params) => (v: number) => setP({ ...p, [k]: v });
   const save = async () => {
-    try { await apiFetch("/api/v1/intelligence/simulation/scenarios", { method: "POST", body: JSON.stringify({ name: name.trim(), params: p }) }); setMsg(`Scénario « ${name.trim()} » enregistré.`); loadScenarios(); }
-    catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    try { await apiFetch("/api/v1/intelligence/simulation/scenarios", { method: "POST", body: JSON.stringify({ name: name.trim(), params: p }) }); setMsg(tx("Scénario « {0} » enregistré.", name.trim())); loadScenarios(); }
+    catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   };
   const del = async (s: Scenario) => { await apiFetch(`/api/v1/intelligence/simulation/scenarios/${s.id}`, { method: "DELETE" }).catch(() => {}); loadScenarios(); };
 
@@ -53,44 +54,44 @@ export default function SimulationPage() {
   return (
     <AppShell>
       <Page>
-        <Header section="Intelligence" title="Simulation financière"
-                sub={res && <>Base : moyenne mensuelle du {res.baseline.from.split("-").reverse().join("/")} au {res.baseline.to.split("-").reverse().join("/")} ({htgk(res.baseline.sales_ht)} de CA HT/mois){res.baseline.seasonal_used ? " · saisonnalité de l'an dernier appliquée" : " · sans saisonnalité (moins d'un an d'historique)"}</>}
-                right={<button className={btn} onClick={() => setP(DEFAULT)}>Réinitialiser</button>} />
+        <Header section={tx("Intelligence")} title={tx("Simulation financière")}
+                sub={res && <>{tx("Base : moyenne mensuelle du")} {res.baseline.from.split("-").reverse().join("/")} {tx("au")} {res.baseline.to.split("-").reverse().join("/")} ({htgk(res.baseline.sales_ht)} {tx("de CA HT/mois)")}{res.baseline.seasonal_used ? tx(" · saisonnalité de l'an dernier appliquée") : tx(" · sans saisonnalité (moins d'un an d'historique)")}</>}
+                right={<button className={btn} onClick={() => setP(DEFAULT)}>{tx("Réinitialiser")}</button>} />
         {err && <Notice kind="error">{err}</Notice>}
         {msg && <Notice kind="ok">{msg}</Notice>}
         <div className="grid gap-5 2xl:grid-cols-[400px_1fr]">
           <aside className="space-y-4 rounded-xl border border-nx-line bg-nx-panel p-4">
-            <h2 className="font-semibold">Hypothèses</h2>
+            <h2 className="font-semibold">{tx("Hypothèses")}</h2>
             <div className="grid grid-cols-2 gap-3">
-              <Num label="Horizon (mois)" v={p.horizon} on={set("horizon")} min={6} max={36} step={6} />
-              <Num label="Base (derniers mois)" v={p.base_months} on={set("base_months")} min={1} max={12} />
-              <Num label="Volume vendu %" v={p.volume_pct} on={set("volume_pct")} />
-              <Num label="Prix de vente %" v={p.price_pct} on={set("price_pct")} />
-              <Num label="Élasticité prix" v={p.elasticity} on={set("elasticity")} min={-5} max={0} step={0.1} help="0 = les clients achètent autant ; -0,3 = +10 % de prix fait perdre 3 % de volume" />
-              <Num label="Coût d'achat %" v={p.cost_pct} on={set("cost_pct")} />
-              <Num label="Achats payés en USD %" v={p.usd_share_pct} on={set("usd_share_pct")} min={0} max={100} />
-              <Num label="Hausse du dollar %" v={p.fx_pct} on={set("fx_pct")} help="Variation du taux HTG/USD (positive = gourde plus faible)" />
-              <Num label="Croissance annuelle %" v={p.growth_pct_year} on={set("growth_pct_year")} />
-              <Num label="Charges %" v={p.expense_pct} on={set("expense_pct")} />
+              <Num label={tx("Horizon (mois)")} v={p.horizon} on={set("horizon")} min={6} max={36} step={6} />
+              <Num label={tx("Base (derniers mois)")} v={p.base_months} on={set("base_months")} min={1} max={12} />
+              <Num label={tx("Volume vendu %")} v={p.volume_pct} on={set("volume_pct")} />
+              <Num label={tx("Prix de vente %")} v={p.price_pct} on={set("price_pct")} />
+              <Num label={tx("Élasticité prix")} v={p.elasticity} on={set("elasticity")} min={-5} max={0} step={0.1} help={tx("0 = les clients achètent autant ; -0,3 = +10 % de prix fait perdre 3 % de volume")} />
+              <Num label={tx("Coût d'achat %")} v={p.cost_pct} on={set("cost_pct")} />
+              <Num label={tx("Achats payés en USD %")} v={p.usd_share_pct} on={set("usd_share_pct")} min={0} max={100} />
+              <Num label={tx("Hausse du dollar %")} v={p.fx_pct} on={set("fx_pct")} help={tx("Variation du taux HTG/USD (positive = gourde plus faible)")} />
+              <Num label={tx("Croissance annuelle %")} v={p.growth_pct_year} on={set("growth_pct_year")} />
+              <Num label={tx("Charges %")} v={p.expense_pct} on={set("expense_pct")} />
             </div>
-            <ListEditor title="Charges nouvelles (par mois)" rows={p.extra_costs} onChange={(v) => setP({ ...p, extra_costs: v })}
-                        blank={{ label: "Nouvel employé", amount: 25000, from_month: 1 }}
-                        fields={[["label", "Libellé", "text"], ["amount", "HTG/mois", "num"], ["from_month", "Dès le mois", "num"]]} />
-            <ListEditor title="Investissements" rows={p.investments} onChange={(v) => setP({ ...p, investments: v })}
-                        blank={{ label: "Réfrigérateur", amount: 150000, month: 1 }}
-                        fields={[["label", "Libellé", "text"], ["amount", "HTG", "num"], ["month", "Mois", "num"]]} />
-            <ListEditor title="Nouvelles activités" rows={p.activities} onChange={(v) => setP({ ...p, activities: v })}
-                        blank={{ label: "Nouveau site", monthly_revenue: 300000, margin_pct: 30, monthly_costs: 80000, from_month: 3, ramp_months: 4 }}
-                        fields={[["label", "Libellé", "text"], ["monthly_revenue", "CA HT/mois", "num"], ["margin_pct", "Marge %", "num"], ["monthly_costs", "Charges/mois", "num"], ["from_month", "Dès le mois", "num"], ["ramp_months", "Montée (mois)", "num"]]} />
+            <ListEditor title={tx("Charges nouvelles (par mois)")} rows={p.extra_costs} onChange={(v) => setP({ ...p, extra_costs: v })}
+                        blank={{ label: tx("Nouvel employé"), amount: 25000, from_month: 1 }}
+                        fields={[["label", tx("Libellé"), "text"], ["amount", "HTG/mois", "num"], ["from_month", tx("Dès le mois"), "num"]]} />
+            <ListEditor title={tx("Investissements")} rows={p.investments} onChange={(v) => setP({ ...p, investments: v })}
+                        blank={{ label: tx("Réfrigérateur"), amount: 150000, month: 1 }}
+                        fields={[["label", tx("Libellé"), "text"], ["amount", "HTG", "num"], ["month", tx("Mois"), "num"]]} />
+            <ListEditor title={tx("Nouvelles activités")} rows={p.activities} onChange={(v) => setP({ ...p, activities: v })}
+                        blank={{ label: tx("Nouveau site"), monthly_revenue: 300000, margin_pct: 30, monthly_costs: 80000, from_month: 3, ramp_months: 4 }}
+                        fields={[["label", tx("Libellé"), "text"], ["monthly_revenue", tx("CA HT/mois"), "num"], ["margin_pct", tx("Marge %"), "num"], ["monthly_costs", "Charges/mois", "num"], ["from_month", tx("Dès le mois"), "num"], ["ramp_months", tx("Montée (mois)"), "num"]]} />
             <div className="space-y-2 border-t border-nx-line pt-3">
               <div className="flex gap-2">
-                <input aria-label="Nom du scénario" placeholder="Nom du scénario" value={name} onChange={(e) => setName(e.target.value)} className={`${input} flex-1`} />
-                <button className={btnMain} disabled={!name.trim()} onClick={save}>Enregistrer</button>
+                <input aria-label={tx("Nom du scénario")} placeholder={tx("Nom du scénario")} value={name} onChange={(e) => setName(e.target.value)} className={`${input} flex-1`} />
+                <button className={btnMain} disabled={!name.trim()} onClick={save}>{tx("Enregistrer")}</button>
               </div>
               {scenarios.map((s) => (
                 <div key={s.id} className="flex items-center justify-between text-sm">
                   <button className="text-nx-cyan hover:underline" onClick={() => { setP({ ...DEFAULT, ...s.params }); setName(s.name); }}>{s.name}</button>
-                  <button className="text-xs text-nx-mute hover:text-nx-hot" onClick={() => del(s)} aria-label={`Supprimer ${s.name}`}>Supprimer</button>
+                  <button className="text-xs text-nx-mute hover:text-nx-hot" onClick={() => del(s)} aria-label={tx("Supprimer {0}", s.name)}>{tx("Supprimer")}</button>
                 </div>
               ))}
             </div>
@@ -99,10 +100,10 @@ export default function SimulationPage() {
           <div className="min-w-0 space-y-4">
             {t && (
               <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Tile label={`CA HT sur ${p.horizon} mois`} value={htgk(t.sales)} sub={`tendance actuelle : ${htgk(t.base_sales)}`} />
-                <Tile label="Trésorerie dégagée" value={htgk(t.cash)} sub={<>vs tendance : <span className={t.delta_result >= 0 ? "text-nx-ok" : "text-nx-hot"}>{signed(t.delta_result)}</span>{t.investments ? ` · après ${htgk(t.investments)} investis` : ""}</>} tone={t.cash < 0 ? "hot" : undefined} />
-                <Tile label="Retour sur investissement" value={t.investments ? (res!.payback_month ? `mois ${res!.payback_month}` : `> ${p.horizon} mois`) : "—"} sub={t.investments ? "quand le cumul rattrape la tendance" : "aucun investissement saisi"} tone={t.investments && !res!.payback_month ? "amber" : undefined} />
-                <Tile label="Seuil de rentabilité" value={t.break_even_sales_month ? htgk(t.break_even_sales_month) : "—"} sub={`de CA HT par mois · marge ${pct(t.gross_margin_pct)}`} />
+                <Tile label={tx("CA HT sur {0} mois", p.horizon)} value={htgk(t.sales)} sub={tx("tendance actuelle : {0}", htgk(t.base_sales))} />
+                <Tile label={tx("Trésorerie dégagée")} value={htgk(t.cash)} sub={<>{tx("vs tendance :")} <span className={t.delta_result >= 0 ? "text-nx-ok" : "text-nx-hot"}>{signed(t.delta_result)}</span>{t.investments ? tx(" · après {0} investis", htgk(t.investments)) : ""}</>} tone={t.cash < 0 ? "hot" : undefined} />
+                <Tile label={tx("Retour sur investissement")} value={t.investments ? (res!.payback_month ? `mois ${res!.payback_month}` : `> ${p.horizon} mois`) : "—"} sub={t.investments ? tx("quand le cumul rattrape la tendance") : tx("aucun investissement saisi")} tone={t.investments && !res!.payback_month ? "amber" : undefined} />
+                <Tile label={tx("Seuil de rentabilité")} value={t.break_even_sales_month ? htgk(t.break_even_sales_month) : "—"} sub={tx("de CA HT par mois · marge {0}", pct(t.gross_margin_pct))} />
               </section>
             )}
             {res && <CashChart months={res.months} />}
@@ -111,7 +112,7 @@ export default function SimulationPage() {
               <div className="overflow-x-auto rounded-xl border border-nx-line bg-nx-panel">
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs uppercase tracking-wide text-nx-mute">
-                    <tr className="border-b border-nx-line"><th className="px-3 py-2">Mois</th><th className="text-right">CA HT</th><th className="text-right">Marge brute</th><th className="text-right">Charges</th><th className="text-right">Investissement</th><th className="text-right">Résultat</th><th className="text-right">Tendance</th><th className="px-3 text-right">Cumul</th></tr>
+                    <tr className="border-b border-nx-line"><th className="px-3 py-2">{tx("Mois")}</th><th className="text-right">CA HT</th><th className="text-right">{tx("Marge brute")}</th><th className="text-right">{tx("Charges")}</th><th className="text-right">{tx("Investissement")}</th><th className="text-right">{tx("Résultat")}</th><th className="text-right">{tx("Tendance")}</th><th className="px-3 text-right">{tx("Cumul")}</th></tr>
                   </thead>
                   <tbody className="divide-y divide-nx-line">
                     {res.months.map((m) => (
@@ -126,7 +127,7 @@ export default function SimulationPage() {
                 </table>
               </div>
             )}
-            <p className="text-xs text-nx-mute">Projection arithmétique sur les hypothèses saisies, à partir des chiffres réels de la période de base. Ce n&apos;est pas une prévision comptable : à utiliser pour comparer des options.</p>
+            <p className="text-xs text-nx-mute">{tx("Projection arithmétique sur les hypothèses saisies, à partir des chiffres réels de la période de base. Ce n'est pas une prévision comptable : à utiliser pour comparer des options.")}</p>
           </div>
         </div>
       </Page>
@@ -149,7 +150,7 @@ function ListEditor<T extends Record<string, any>>({ title, rows, onChange, blan
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between"><span className="text-sm font-medium">{title}</span>
-        <button className="text-xs text-nx-cyan hover:underline" onClick={() => onChange([...rows, { ...blank }])}>+ Ajouter</button></div>
+        <button className="text-xs text-nx-cyan hover:underline" onClick={() => onChange([...rows, { ...blank }])}>{tx("+ Ajouter")}</button></div>
       {rows.map((r, i) => (
         <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-nx-line p-2">
           {fields.map(([k, l, kind]) => (
@@ -159,7 +160,7 @@ function ListEditor<T extends Record<string, any>>({ title, rows, onChange, blan
                      className={`${input} mt-0.5 block w-full text-nx-ink ${kind === "num" ? "text-right tabular-nums" : ""}`} />
             </label>
           ))}
-          <button className="col-span-2 text-right text-xs text-nx-mute hover:text-nx-hot" onClick={() => onChange(rows.filter((_, j) => j !== i))}>Retirer</button>
+          <button className="col-span-2 text-right text-xs text-nx-mute hover:text-nx-hot" onClick={() => onChange(rows.filter((_, j) => j !== i))}>{tx("Retirer")}</button>
         </div>
       ))}
     </div>
@@ -189,14 +190,14 @@ function CashChart({ months }: { months: Month[] }) {
   return (
     <section className="rounded-xl border border-nx-line bg-nx-panel p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Trésorerie cumulée</h2>
+        <h2 className="font-semibold">{tx("Trésorerie cumulée")}</h2>
         <div className="flex gap-4 text-xs text-nx-mute">
-          <span className="flex items-center gap-1.5"><svg width="18" height="6" aria-hidden><line x1="0" y1="3" x2="18" y2="3" stroke={CYAN} strokeWidth="2" /></svg>Scénario</span>
-          <span className="flex items-center gap-1.5"><svg width="18" height="6" aria-hidden><line x1="0" y1="3" x2="18" y2="3" stroke={MUTE} strokeWidth="2" strokeDasharray="4 3" /></svg>Tendance actuelle</span>
+          <span className="flex items-center gap-1.5"><svg width="18" height="6" aria-hidden><line x1="0" y1="3" x2="18" y2="3" stroke={CYAN} strokeWidth="2" /></svg>{tx("Scénario")}</span>
+          <span className="flex items-center gap-1.5"><svg width="18" height="6" aria-hidden><line x1="0" y1="3" x2="18" y2="3" stroke={MUTE} strokeWidth="2" strokeDasharray="4 3" /></svg>{tx("Tendance actuelle")}</span>
         </div>
       </div>
       <div className="relative">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Trésorerie cumulée du scénario et de la tendance actuelle"
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={tx("Trésorerie cumulée du scénario et de la tendance actuelle")}
              onMouseLeave={() => setHover(null)}
              onMouseMove={(e) => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W;
                setHover(Math.max(0, Math.min(months.length - 1, Math.round(((px - pad.l) / iw) * (months.length - 1))))); }}>
@@ -207,8 +208,8 @@ function CashChart({ months }: { months: Month[] }) {
           {months.map((m, i) => (i % Math.ceil(months.length / 12) === 0 ? <text key={m.month} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={MUTE}>{m.label.split(" ")[0]}</text> : null))}
           <path d={path("cum_base")} fill="none" stroke={MUTE} strokeWidth={2} strokeDasharray="5 4" />
           <path d={path("cum")} fill="none" stroke={CYAN} strokeWidth={2} />
-          <text x={x(months.length - 1) + 8} y={y(last.cum) + 4} fontSize="11" fill="#e8f4ff">Scénario</text>
-          <text x={x(months.length - 1) + 8} y={y(last.cum_base) + (Math.abs(y(last.cum_base) - y(last.cum)) < 14 ? 18 : 4)} fontSize="11" fill={MUTE}>Tendance</text>
+          <text x={x(months.length - 1) + 8} y={y(last.cum) + 4} fontSize="11" fill="#e8f4ff">{tx("Scénario")}</text>
+          <text x={x(months.length - 1) + 8} y={y(last.cum_base) + (Math.abs(y(last.cum_base) - y(last.cum)) < 14 ? 18 : 4)} fontSize="11" fill={MUTE}>{tx("Tendance")}</text>
           {hm && hover !== null && <g><line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={pad.t + ih} stroke={MUTE} />
             <circle cx={x(hover)} cy={y(hm.cum)} r={4} fill={CYAN} stroke="#0a111c" strokeWidth={2} />
             <circle cx={x(hover)} cy={y(hm.cum_base)} r={4} fill={MUTE} stroke="#0a111c" strokeWidth={2} /></g>}
@@ -217,9 +218,9 @@ function CashChart({ months }: { months: Month[] }) {
           <div className="pointer-events-none absolute top-2 rounded-lg border border-nx-line bg-nx-bg/95 px-3 py-2 text-xs shadow-lg"
                style={{ left: `${(x(hover) / W) * 100}%`, transform: `translateX(${hover > months.length / 2 ? "-110%" : "10%"})` }}>
             <div className="text-nx-mute">{hm.label}</div>
-            <div className="tabular-nums">Scénario : <b>{htg(hm.cum)}</b></div>
-            <div className="tabular-nums text-nx-mute">Tendance : {htg(hm.cum_base)}</div>
-            <div className="tabular-nums text-nx-mute">Résultat du mois : {htg(hm.result)}</div>
+            <div className="tabular-nums">{tx("Scénario :")} <b>{htg(hm.cum)}</b></div>
+            <div className="tabular-nums text-nx-mute">{tx("Tendance :")} {htg(hm.cum_base)}</div>
+            <div className="tabular-nums text-nx-mute">{tx("Résultat du mois :")} {htg(hm.result)}</div>
           </div>
         )}
       </div>
@@ -231,8 +232,8 @@ function Tornado({ rows }: { rows: Result["sensitivity"] }) {
   const max = Math.max(1, ...rows.flatMap((r) => [Math.abs(r.minus), Math.abs(r.plus)]));
   return (
     <section className="rounded-xl border border-nx-line bg-nx-panel p-4">
-      <h2 className="font-semibold">Sensibilité</h2>
-      <p className="mb-3 text-xs text-nx-mute">Effet sur la trésorerie cumulée d&apos;une variation de 10 points de chaque hypothèse, les autres restant fixes.</p>
+      <h2 className="font-semibold">{tx("Sensibilité")}</h2>
+      <p className="mb-3 text-xs text-nx-mute">{tx("Effet sur la trésorerie cumulée d'une variation de 10 points de chaque hypothèse, les autres restant fixes.")}</p>
       <div className="space-y-2">
         {rows.map((r) => {
           const neg = Math.min(r.minus, r.plus), pos = Math.max(r.minus, r.plus);
@@ -250,7 +251,7 @@ function Tornado({ rows }: { rows: Result["sensitivity"] }) {
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-nx-mute">Exemple : « Prix de vente » montre l&apos;effet de {num(-10, 0)} et +10 points de prix.</p>
+      <p className="mt-2 text-xs text-nx-mute">{tx("Exemple : « Prix de vente » montre l'effet de")} {num(-10, 0)} {tx("et +10 points de prix.")}</p>
     </section>
   );
 }

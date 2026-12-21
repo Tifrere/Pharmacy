@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useState } from "react";
 import AppShell from "@/components/AppShell";
 import PriceCell from "@/components/PriceCell";
@@ -58,22 +59,22 @@ export default function MedicationsPage() {
   }
 
   async function remove(row: Medication) {
-    if (!confirm(`Supprimer ${row.name} ?`)) return;
+    if (!confirm(tx("Supprimer {0} ?", row.name))) return;
     await apiFetch(`/api/v1/medications/${row.id}`, { method: "DELETE" });
     await list.reload();
   }
 
   const columns: Column<Medication>[] = [
-    { key: "code", label: "Code", sortable: true },
-    { key: "name", label: "Nom", sortable: true },
+    { key: "code", label: tx("Code"), sortable: true },
+    { key: "name", label: tx("Nom"), sortable: true },
     { key: "dci", label: "DCI", sortable: true },
-    { key: "form", label: "Forme" },
-    { key: "strength", label: "Dosage" },
+    { key: "form", label: tx("Forme") },
+    { key: "strength", label: tx("Dosage") },
     { key: "atc_code", label: "ATC", sortable: true },
-    { key: "price", label: "Prix public", render: (r) => <PriceCell price={r.price} promo={r.promo_price} /> },
-    { key: "suppliers", label: "Fournisseurs", render: (r) => <SupplierChips suppliers={r.suppliers ?? []} defaultSupplier={r.default_supplier} onOpen={() => setTraced(r)} /> },
-    { key: "is_controlled", label: "Réglementé", render: (r) => (r.is_controlled ? "✅" : "—") },
-    { key: "is_active", label: "Actif", render: (r) => (r.is_active ? "✅" : "—") },
+    { key: "price", label: tx("Prix public"), render: (r) => <PriceCell price={r.price} promo={r.promo_price} /> },
+    { key: "suppliers", label: tx("Fournisseurs"), render: (r) => <SupplierChips suppliers={r.suppliers ?? []} defaultSupplier={r.default_supplier} onOpen={() => setTraced(r)} /> },
+    { key: "is_controlled", label: tx("Réglementé"), render: (r) => (r.is_controlled ? "✅" : "—") },
+    { key: "is_active", label: tx("Actif"), render: (r) => (r.is_active ? "✅" : "—") },
   ];
 
   return (
@@ -81,8 +82,8 @@ export default function MedicationsPage() {
       <div className="p-8 space-y-4">
         <header className="flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold">Médicaments</h1>
-            <p className="text-sm text-slate-500">{list.total} références{supplierId && " pour ce fournisseur"}</p>
+            <h1 className="text-2xl font-bold">{tx("Médicaments")}</h1>
+            <p className="text-sm text-slate-500">{list.total} {tx("références")}{supplierId && tx(" pour ce fournisseur")}</p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <ImportButton entity="medications" onDone={list.reload} />
@@ -91,7 +92,7 @@ export default function MedicationsPage() {
               className="bg-black text-white px-4 py-2 rounded"
               onClick={() => { setEditing({ ...empty }); setModalOpen(true); }}
             >
-              + Nouveau
+              {tx("+ Nouveau")}
             </button>
           </div>
         </header>
@@ -99,7 +100,7 @@ export default function MedicationsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <input
             className="border p-2 rounded w-full max-w-sm"
-            placeholder="Rechercher nom, DCI, code, ATC…"
+            placeholder={tx("Rechercher nom, DCI, code, ATC…")}
             value={list.q}
             onChange={(e) => list.setQ(e.target.value)}
           />
@@ -132,35 +133,35 @@ export default function MedicationsPage() {
 
         <CrudModal
           open={modalOpen}
-          title={(editing as any)?.id ? "Éditer médicament" : "Nouveau médicament"}
+          title={(editing as any)?.id ? tx("Éditer médicament") : tx("Nouveau médicament")}
           onClose={() => setModalOpen(false)}
         >
           {editing && (
             <div className="space-y-2">
-              <Field label="Code" value={editing.code ?? ""} onChange={(v) => setEditing({ ...editing, code: v })} />
-              <Field label="Nom" value={editing.name ?? ""} onChange={(v) => setEditing({ ...editing, name: v })} />
+              <Field label={tx("Code")} value={editing.code ?? ""} onChange={(v) => setEditing({ ...editing, code: v })} />
+              <Field label={tx("Nom")} value={editing.name ?? ""} onChange={(v) => setEditing({ ...editing, name: v })} />
               <Field label="DCI" value={editing.dci ?? ""} onChange={(v) => setEditing({ ...editing, dci: v })} />
-              <Field label="Forme" value={editing.form ?? ""} onChange={(v) => setEditing({ ...editing, form: v })} />
-              <Field label="Dosage" value={editing.strength ?? ""} onChange={(v) => setEditing({ ...editing, strength: v })} />
+              <Field label={tx("Forme")} value={editing.form ?? ""} onChange={(v) => setEditing({ ...editing, form: v })} />
+              <Field label={tx("Dosage")} value={editing.strength ?? ""} onChange={(v) => setEditing({ ...editing, strength: v })} />
               <Field label="ATC" value={editing.atc_code ?? ""} onChange={(v) => setEditing({ ...editing, atc_code: v })} />
-              <Field label="Code-barres" value={editing.barcode ?? ""} onChange={(v) => setEditing({ ...editing, barcode: v })} />
+              <Field label={tx("Code-barres")} value={editing.barcode ?? ""} onChange={(v) => setEditing({ ...editing, barcode: v })} />
               <SupplierSelect suppliers={suppliers} value={editing.default_supplier_id} onChange={(v) => setEditing({ ...editing, default_supplier_id: v })} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={!!editing.is_controlled} onChange={(e) => setEditing({ ...editing, is_controlled: e.target.checked })} />
-                Médicament réglementé
+                {tx("Médicament réglementé")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={!!editing.requires_prescription} onChange={(e) => setEditing({ ...editing, requires_prescription: e.target.checked })} />
-                Ordonnance requise
+                {tx("Ordonnance requise")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={!!editing.is_active} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />
-                Actif
+                {tx("Actif")}
               </label>
               {saveErr && <p className="text-red-600 text-sm">{saveErr}</p>}
               <div className="flex justify-end gap-2 pt-2">
-                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>Annuler</button>
-                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>Enregistrer</button>
+                <button className="px-4 py-2" onClick={() => setModalOpen(false)}>{tx("Annuler")}</button>
+                <button className="bg-black text-white px-4 py-2 rounded" onClick={save}>{tx("Enregistrer")}</button>
               </div>
             </div>
           )}

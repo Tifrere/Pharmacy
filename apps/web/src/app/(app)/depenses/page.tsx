@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,8 +15,8 @@ import { Budgets, Payees, Recurrences, Settings } from "@/components/expenses/Ad
 
 type Tab = "dashboard" | "list" | "due" | "budgets" | "recurring" | "payees" | "settings";
 const TABS: [Tab, string][] = [
-  ["dashboard", "Tableau de bord"], ["list", "Dépenses"], ["due", "Échéances"], ["budgets", "Budgets"],
-  ["recurring", "Récurrentes"], ["payees", "Bénéficiaires"], ["settings", "Réglages"],
+  ["dashboard", tx("Tableau de bord")], ["list", tx("Dépenses")], ["due", tx("Échéances")], ["budgets", tx("Budgets")],
+  ["recurring", tx("Récurrentes")], ["payees", tx("Bénéficiaires")], ["settings", tx("Réglages")],
 ];
 
 function DepensesInner() {
@@ -39,14 +40,14 @@ function DepensesInner() {
     router.replace(`/depenses${p.toString() ? `?${p}` : ""}`, { scroll: false });
   }, [router]);
 
-  const loadMeta = useCallback(() => apiFetch<Meta>("/api/v1/expenses/meta").then(setMeta).catch((e) => setErr(e?.message ?? "Erreur")), []);
+  const loadMeta = useCallback(() => apiFetch<Meta>("/api/v1/expenses/meta").then(setMeta).catch((e) => setErr(e?.message ?? tx("Erreur"))), []);
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
   useEffect(() => {
     if (tab !== "dashboard") return;
     const w = site ? `&warehouse_id=${site}` : "";
     apiFetch<Dash>(`/api/v1/expenses/dashboard?year=${ym[0]}&month=${ym[1]}${w}`).then((d) => { setDash(d); setErr(null); })
-      .catch((e) => setErr(e?.message ?? "Erreur"));
+      .catch((e) => setErr(e?.message ?? tx("Erreur")));
   }, [tab, ym, site, reloadKey]);
 
   const changed = () => setReloadKey((k) => k + 1);
@@ -55,30 +56,30 @@ function DepensesInner() {
   return (
     <AppShell>
       <Page>
-        <Header section="Caisse & finance" title="Dépenses & charges"
-                sub="Charges d'exploitation de la pharmacie : saisie, validation, paiements, budgets et rentabilité. Les achats de stock n'en font pas partie."
+        <Header section={tx("Caisse & finance")} title={tx("Dépenses & charges")}
+                sub={tx("Charges d'exploitation de la pharmacie : saisie, validation, paiements, budgets et rentabilité. Les achats de stock n'en font pas partie.")}
                 right={<>
                   {meta && meta.sites.length > 1 && (
-                    <select className="rounded border border-nx-line bg-nx-bg px-2 py-1.5 text-sm" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Site">
-                      <option value="">Tous les sites</option>
+                    <select className="rounded border border-nx-line bg-nx-bg px-2 py-1.5 text-sm" value={site} onChange={(e) => setSite(e.target.value)} aria-label={tx("Site")}>
+                      <option value="">{tx("Tous les sites")}</option>
                       {meta.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   )}
-                  <Link href="/reports?category=expenses" className={btn}>Rapports</Link>
-                  {meta?.can.write && <button className={btnMain} onClick={() => setCreating(true)}>+ Nouvelle dépense</button>}
+                  <Link href="/reports?category=expenses" className={btn}>{tx("Rapports")}</Link>
+                  {meta?.can.write && <button className={btnMain} onClick={() => setCreating(true)}>{tx("+ Nouvelle dépense")}</button>}
                 </>} />
-        <Tabs label="Sections" value={tab} options={TABS} onChange={(t) => go(t)} />
+        <Tabs label={tx("Sections")} value={tab} options={TABS} onChange={(t) => go(t)} />
         {err && <Notice kind="error">{err}</Notice>}
 
         {tab === "dashboard" && (
           <>
             <div className="flex items-center gap-2">
-              <button className={btn} onClick={() => shift(-1)} aria-label="Mois précédent">‹</button>
+              <button className={btn} onClick={() => shift(-1)} aria-label={tx("Mois précédent")}>‹</button>
               <span className="min-w-[140px] text-center text-lg font-semibold">{MONTHS[ym[1] - 1]} {ym[0]}</span>
-              <button className={btn} onClick={() => shift(1)} aria-label="Mois suivant">›</button>
+              <button className={btn} onClick={() => shift(1)} aria-label={tx("Mois suivant")}>›</button>
             </div>
             {dash && meta ? <Dashboard d={dash} alertPct={meta.settings.budget_alert_pct} onOpen={(id) => go(tab, id)} onTab={(t) => go(t as Tab)} />
-              : !err && <p className="text-sm text-nx-mute">Chargement…</p>}
+              : !err && <p className="text-sm text-nx-mute">{tx("Chargement…")}</p>}
           </>
         )}
         {meta && (tab === "list" || tab === "due") && (

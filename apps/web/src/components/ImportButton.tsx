@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
 
@@ -32,7 +33,7 @@ export default function ImportButton({
       );
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail ?? `HTTP ${res.status}`);
       const data = await res.json();
-      setMsg(`✅ ${data.created} créés, ${data.skipped} ignorés`);
+      setMsg(tx("✅ {0} créés, {1} ignorés", data.created, data.skipped));
       onDone();
     } catch (err: any) {
       setMsg(`❌ ${err.message}`);
@@ -74,14 +75,14 @@ export default function ImportButton({
         onClick={() => inputRef.current?.click()}
         disabled={busy}
       >
-        {busy ? "Import…" : "Importer"}
+        {busy ? tx("Import…") : tx("Importer")}
       </button>
       <button
         className="text-xs text-slate-500 hover:underline"
         onClick={downloadTemplate}
         type="button"
       >
-        Modèle CSV
+        {tx("Modèle CSV")}
       </button>
       {msg && <span className="text-xs">{msg}</span>}
     </div>

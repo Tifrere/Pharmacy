@@ -1,4 +1,5 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
@@ -19,8 +20,8 @@ type Group = {
 };
 
 const fmtDate = (iso: string) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
-const fmtQty = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  new Date(iso + "T00:00:00").toLocaleDateString(locale(), { day: "2-digit", month: "short", year: "numeric" });
+const fmtQty = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 2 });
 
 export function SupplierChips({ suppliers, defaultSupplier, onOpen }: {
   suppliers: SupplierRef[]; defaultSupplier?: SupplierRef | null; onOpen: () => void;
@@ -30,15 +31,15 @@ export function SupplierChips({ suppliers, defaultSupplier, onOpen }: {
   const extraDefault = defaultSupplier && !suppliers.some((s) => s.id === defaultSupplier.id) ? defaultSupplier : null;
   if (!suppliers.length && !extraDefault) {
     return (
-      <button onClick={onOpen} className="text-xs text-nx-mute hover:text-nx-cyan" title="Voir les lots">
-        Non renseigné
+      <button onClick={onOpen} className="text-xs text-nx-mute hover:text-nx-cyan" title={tx("Voir les lots")}>
+        {tx("Non renseigné")}
       </button>
     );
   }
   const shown = suppliers.slice(0, 2);
   const more = suppliers.length - shown.length;
   return (
-    <button onClick={onOpen} className="flex flex-wrap items-center gap-1 text-left" title="Voir les lots par fournisseur">
+    <button onClick={onOpen} className="flex flex-wrap items-center gap-1 text-left" title={tx("Voir les lots par fournisseur")}>
       {shown.map((s) => (
         <span key={s.id} className="whitespace-nowrap rounded-full border border-nx-cyan/40 bg-nx-cyan/10 px-2 py-0.5 text-xs text-nx-ink hover:border-nx-cyan">
           {s.name}
@@ -46,7 +47,7 @@ export function SupplierChips({ suppliers, defaultSupplier, onOpen }: {
       ))}
       {more > 0 && <span className="text-xs text-nx-cyan">+{more}</span>}
       {extraDefault && (
-        <span className="inline-flex items-center gap-1" title="Fournisseur habituel (fiche article)">
+        <span className="inline-flex items-center gap-1" title={tx("Fournisseur habituel (fiche article)")}>
           <span className="whitespace-nowrap rounded-full border border-dashed border-nx-mute/60 px-2 py-0.5 text-xs text-nx-ink">
             {extraDefault.name}
           </span>
@@ -74,10 +75,10 @@ export function SupplierFilter({ suppliers, value, onChange }: {
     <select
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      aria-label="Filtrer par fournisseur"
+      aria-label={tx("Filtrer par fournisseur")}
       className="rounded border px-3 py-2 text-sm"
     >
-      <option value="">Tous les fournisseurs</option>
+      <option value="">{tx("Tous les fournisseurs")}</option>
       {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
     </select>
   );
@@ -96,7 +97,7 @@ export function SupplierDrawer({ resource, item, onClose }: {
     setGroups(null); setErr(null);
     apiFetch<Group[]>(`/api/v1/${resource}/${item.id}/suppliers`)
       .then(setGroups)
-      .catch((e) => setErr(e?.message ?? "Erreur"));
+      .catch((e) => setErr(e?.message ?? tx("Erreur")));
   }, [resource, item]);
 
   useEffect(() => {
@@ -110,22 +111,22 @@ export function SupplierDrawer({ resource, item, onClose }: {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
       <aside
         role="dialog"
-        aria-label={`Fournisseurs de ${item.name}`}
+        aria-label={tx("Fournisseurs de {0}", item.name)}
         onClick={(e) => e.stopPropagation()}
         className="h-full w-full max-w-xl overflow-y-auto border-l border-nx-line bg-nx-panel p-6 text-nx-ink shadow-glow"
       >
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <div className="text-[10px] uppercase tracking-[0.18em] text-nx-mute">Traçabilité fournisseurs</div>
+            <div className="text-[10px] uppercase tracking-[0.18em] text-nx-mute">{tx("Traçabilité fournisseurs")}</div>
             <h2 className="mt-1 text-xl font-semibold">{item.name}</h2>
           </div>
-          <button onClick={onClose} className="text-nx-mute hover:text-nx-ink" aria-label="Fermer">✕</button>
+          <button onClick={onClose} className="text-nx-mute hover:text-nx-ink" aria-label={tx("Fermer")}>✕</button>
         </div>
 
         {err && <p className="rounded border border-nx-hot/50 px-3 py-2 text-sm text-nx-hot">{err}</p>}
-        {!groups && !err && <p className="text-sm text-nx-mute">Chargement…</p>}
+        {!groups && !err && <p className="text-sm text-nx-mute">{tx("Chargement…")}</p>}
         {groups && groups.length === 0 && (
-          <p className="text-sm text-nx-mute">Aucun lot enregistré pour cet article : le fournisseur apparaîtra à la première réception de commande.</p>
+          <p className="text-sm text-nx-mute">{tx("Aucun lot enregistré pour cet article : le fournisseur apparaîtra à la première réception de commande.")}</p>
         )}
 
         <div className="space-y-4">
@@ -133,20 +134,20 @@ export function SupplierDrawer({ resource, item, onClose }: {
             <section key={g.supplier_id ?? "none"} className="rounded-xl border border-nx-line bg-nx-panel2 p-4">
               <header className="mb-3 flex items-baseline justify-between gap-3">
                 <h3 className={`font-semibold ${g.supplier_name ? "" : "text-nx-amber"}`}>
-                  {g.supplier_name ?? "Fournisseur non renseigné"}
+                  {g.supplier_name ?? tx("Fournisseur non renseigné")}
                 </h3>
                 <span className="text-xs text-nx-mute">
-                  {g.lots_count} lot{g.lots_count > 1 ? "s" : ""} · {fmtQty(g.quantity_on_hand)} en stock
-                  {g.last_received_at && <> · dernière réception {fmtDate(g.last_received_at)}</>}
+                  {g.lots_count} lot{g.lots_count > 1 ? "s" : ""} · {fmtQty(g.quantity_on_hand)} {tx("en stock")}
+                  {g.last_received_at && <> {tx("· dernière réception")} {fmtDate(g.last_received_at)}</>}
                 </span>
               </header>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-[10px] uppercase tracking-[0.14em] text-nx-mute">
-                    <th className="pb-2 font-medium">Lot</th>
-                    <th className="pb-2 font-medium">Commande</th>
-                    <th className="pb-2 font-medium">Péremption</th>
-                    <th className="pb-2 text-right font-medium">Stock</th>
+                    <th className="pb-2 font-medium">{tx("Lot")}</th>
+                    <th className="pb-2 font-medium">{tx("Commande")}</th>
+                    <th className="pb-2 font-medium">{tx("Péremption")}</th>
+                    <th className="pb-2 text-right font-medium">{tx("Stock")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-nx-line/60">
@@ -158,8 +159,8 @@ export function SupplierDrawer({ resource, item, onClose }: {
                         </Link>
                       </td>
                       <td className="py-2">
-                        {l.purchase_order_number ?? <span className="text-xs text-nx-mute">Saisie manuelle</span>}
-                        {l.received_at && <div className="text-xs text-nx-mute">reçu le {fmtDate(l.received_at)}</div>}
+                        {l.purchase_order_number ?? <span className="text-xs text-nx-mute">{tx("Saisie manuelle")}</span>}
+                        {l.received_at && <div className="text-xs text-nx-mute">{tx("reçu le")} {fmtDate(l.received_at)}</div>}
                       </td>
                       <td className="whitespace-nowrap py-2 tabular-nums">{fmtDate(l.expiry_date)}</td>
                       <td className="py-2 text-right tabular-nums">{fmtQty(l.quantity_on_hand)}</td>
@@ -180,17 +181,17 @@ export function SupplierSelect({ suppliers, value, onChange }: {
 }) {
   return (
     <label className="block text-sm">
-      <span className="text-slate-600">Fournisseur habituel</span>
+      <span className="text-slate-600">{tx("Fournisseur habituel")}</span>
       <select
         className="mt-1 w-full rounded border p-2"
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value || null)}
       >
-        <option value="">— Aucun —</option>
+        <option value="">{tx("— Aucun —")}</option>
         {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </select>
       <span className="mt-1 block text-xs text-slate-500">
-        Le fournisseur réel de chaque boîte reste celui de son lot, enregistré à la réception de la commande.
+        {tx("Le fournisseur réel de chaque boîte reste celui de son lot, enregistré à la réception de la commande.")}
       </span>
     </label>
   );

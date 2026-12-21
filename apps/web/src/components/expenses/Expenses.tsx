@@ -1,4 +1,5 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 /* Liste des dépenses, formulaire de saisie et fiche détaillée (validation, paiements, justificatifs, historique). */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/api";
@@ -8,7 +9,7 @@ import {
 } from "./common";
 
 type Session = { id: string; register_name: string | null; opened_by_name: string | null; warehouse_id: string | null };
-const err = (e: unknown) => (e instanceof Error ? e.message : "Erreur");
+const err = (e: unknown) => (e instanceof Error ? e.message : tx("Erreur"));
 
 /* ------------------------------------------------------------------ formulaire */
 
@@ -89,7 +90,7 @@ export function ExpenseForm({ meta, edit, onClose, onSaved }: {
         }) });
         if (file) {
           try { await uploadAttachment(d.id, file); }
-          catch (e) { setMsg(`Dépense ${d.number} enregistrée, mais le justificatif n'a pas été joint : ${err(e)}`); setBusy(false); return; }
+          catch (e) { setMsg(tx("Dépense {0} enregistrée, mais le justificatif n'a pas été joint : {1}", d.number, err(e))); setBusy(false); return; }
         }
         onSaved(d.id);
       }
@@ -100,99 +101,99 @@ export function ExpenseForm({ meta, edit, onClose, onSaved }: {
   const valid = f.description.trim().length >= 2 && Number(f.amount) > 0 && f.category && (f.currency === "HTG" || f.currency === "USD" || Number(f.exchange_rate) > 0);
 
   return (
-    <Modal title={edit ? `Modifier ${edit.number}` : "Nouvelle dépense"} onClose={onClose} wide>
+    <Modal title={edit ? tx("Modifier {0}", edit.number) : tx("Nouvelle dépense")} onClose={onClose} wide>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Référence">
+        <Field label={tx("Référence")}>
           <input className={inputCls} disabled value={edit ? edit.number : "Attribuée à l'enregistrement (DEP-AAAA-…)"} />
         </Field>
-        <Field label="Date de la dépense"><input type="date" className={inputCls} value={f.expense_date} onChange={(e) => set("expense_date", e.target.value)} /></Field>
-        <Field label="Échéance de paiement" hint="Vide = le jour même"><input type="date" className={inputCls} value={f.due_date} onChange={(e) => set("due_date", e.target.value)} /></Field>
-        <Field label="Catégorie">
+        <Field label={tx("Date de la dépense")}><input type="date" className={inputCls} value={f.expense_date} onChange={(e) => set("expense_date", e.target.value)} /></Field>
+        <Field label={tx("Échéance de paiement")} hint={tx("Vide = le jour même")}><input type="date" className={inputCls} value={f.due_date} onChange={(e) => set("due_date", e.target.value)} /></Field>
+        <Field label={tx("Catégorie")}>
           <select className={inputCls} value={f.category} onChange={(e) => setF((s) => ({ ...s, category: e.target.value, subcategory_id: "", nature: "" }))}>
             {meta.categories.filter((c) => c.is_active || c.code === f.category).map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
         </Field>
-        <Field label="Sous-catégorie">
+        <Field label={tx("Sous-catégorie")}>
           <select className={inputCls} value={f.subcategory_id} onChange={(e) => set("subcategory_id", e.target.value)}>
             <option value="">—</option>
             {subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
-        <Field label="Nature">
+        <Field label={tx("Nature")}>
           <select className={inputCls} value={f.nature} onChange={(e) => set("nature", e.target.value as FormState["nature"])}>
-            <option value="">Selon la catégorie ({cat?.nature === "fixed" ? "fixe" : "variable"})</option>
-            <option value="fixed">Fixe</option><option value="variable">Variable</option>
+            <option value="">{tx("Selon la catégorie (")}{cat?.nature === "fixed" ? "fixe" : "variable"})</option>
+            <option value="fixed">{tx("Fixe")}</option><option value="variable">{tx("Variable")}</option>
           </select>
         </Field>
-        <Field label="Description" className="sm:col-span-2"><input className={inputCls} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Ex. Gazoline pour la génératrice" /></Field>
-        <Field label="Bénéficiaire">
+        <Field label={tx("Description")} className="sm:col-span-2"><input className={inputCls} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder={tx("Ex. Gazoline pour la génératrice")} /></Field>
+        <Field label={tx("Bénéficiaire")}>
           <select className={inputCls} value={f.payee_id} onChange={(e) => set("payee_id", e.target.value)}>
             <option value="">—</option>
             {meta.payees.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
-        <Field label="Montant"><input type="number" min="0" step="0.01" className={inputCls} value={f.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
-        <Field label="Devise">
+        <Field label={tx("Montant")}><input type="number" min="0" step="0.01" className={inputCls} value={f.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
+        <Field label={tx("Devise")}>
           <select className={inputCls} value={f.currency} onChange={(e) => set("currency", e.target.value)}>
             {meta.currencies.map((c) => <option key={c}>{c}</option>)}
           </select>
         </Field>
-        <Field label="Taux (HTG pour 1)" hint={f.currency === "USD" ? `Vide = taux du jour (${meta.usd_rate})` : f.currency === "HTG" ? "Sans objet" : "Obligatoire pour cette devise"}>
+        <Field label={tx("Taux (HTG pour 1)")} hint={f.currency === "USD" ? tx("Vide = taux du jour ({0})", meta.usd_rate) : f.currency === "HTG" ? tx("Sans objet") : tx("Obligatoire pour cette devise")}>
           <input type="number" min="0" step="0.0001" className={inputCls} disabled={f.currency === "HTG"} value={f.exchange_rate} onChange={(e) => set("exchange_rate", e.target.value)} />
         </Field>
-        <Field label="Mode de paiement">
+        <Field label={tx("Mode de paiement")}>
           <select className={inputCls} value={f.payment_method} onChange={(e) => set("payment_method", e.target.value)}>
             {Object.entries(meta.methods).filter(([k]) => k !== "mobile").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>
-        <Field label="Source de financement">
+        <Field label={tx("Source de financement")}>
           <select className={inputCls} value={f.funding_source} onChange={(e) => set("funding_source", e.target.value)}>
             <option value="">—</option>
             {Object.entries(meta.sources).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>
-        <Field label="Pharmacie ou dépôt">
+        <Field label={tx("Pharmacie ou dépôt")}>
           <select className={inputCls} value={f.warehouse_id} onChange={(e) => set("warehouse_id", e.target.value)}>
-            <option value="">Charge commune</option>
+            <option value="">{tx("Charge commune")}</option>
             {meta.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </Field>
-        <Field label="N° de facture / pièce"><input className={inputCls} value={f.reference} onChange={(e) => set("reference", e.target.value)} /></Field>
+        <Field label={tx("N° de facture / pièce")}><input className={inputCls} value={f.reference} onChange={(e) => set("reference", e.target.value)} /></Field>
         {!edit && (
-          <Field label="Récurrence" hint={recurring ? "Crée un modèle : les occurrences dues sont générées automatiquement." : undefined}>
+          <Field label={tx("Récurrence")} hint={recurring ? tx("Crée un modèle : les occurrences dues sont générées automatiquement.") : undefined}>
             <select className={inputCls} value={f.recurrence} onChange={(e) => set("recurrence", e.target.value)} disabled={!meta.can.manage}>
-              <option value="">Unique</option>
+              <option value="">{tx("Unique")}</option>
               {Object.entries(meta.frequencies).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </Field>
         )}
         {!recurring && (
-          <Field label={`Justificatif${receiptNeeded ? " (exigé pour ce montant)" : ""}`} hint="PDF ou image, 8 Mo maximum">
+          <Field label={tx("Justificatif{0}", receiptNeeded ? " (exigé pour ce montant)" : "")} hint={tx("PDF ou image, 8 Mo maximum")}>
             <input type="file" accept="application/pdf,image/*" className="text-sm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </Field>
         )}
-        <Field label="Notes" className="sm:col-span-2 lg:col-span-3"><textarea rows={2} className={inputCls} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
+        <Field label={tx("Notes")} className="sm:col-span-2 lg:col-span-3"><textarea rows={2} className={inputCls} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
       </div>
 
       {!edit && !recurring && (
         <div className="mt-4 rounded-lg border border-nx-line p-3">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={f.pay_now} disabled={needsApproval} onChange={(e) => set("pay_now", e.target.checked)} />
-            Déjà payée (enregistrer le paiement maintenant)
+            {tx("Déjà payée (enregistrer le paiement maintenant)")}
           </label>
-          {needsApproval && <p className="mt-1 text-xs text-nx-amber">Montant ≥ {htg(threshold)} : la dépense part en validation, le paiement se fera ensuite.</p>}
+          {needsApproval && <p className="mt-1 text-xs text-nx-amber">{tx("Montant ≥")} {htg(threshold)} {tx(": la dépense part en validation, le paiement se fera ensuite.")}</p>}
           {f.pay_now && (
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <Field label="Payée depuis">
+              <Field label={tx("Payée depuis")}>
                 <select className={inputCls} value={f.pay_source} onChange={(e) => set("pay_source", e.target.value)}>
                   {Object.entries(meta.sources).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
               </Field>
               {f.pay_source === "cash_register" && (
-                <Field label="Session de caisse" hint="Le paiement crée une sortie d'espèces dans cette session.">
+                <Field label={tx("Session de caisse")} hint={tx("Le paiement crée une sortie d'espèces dans cette session.")}>
                   <select className={inputCls} value={f.pay_cash_session_id} onChange={(e) => set("pay_cash_session_id", e.target.value)}>
-                    {!sessions.length && <option value="">Aucune caisse ouverte</option>}
-                    {sessions.map((s) => <option key={s.id} value={s.id}>{s.register_name ?? "Caisse"} · {s.opened_by_name ?? ""}</option>)}
+                    {!sessions.length && <option value="">{tx("Aucune caisse ouverte")}</option>}
+                    {sessions.map((s) => <option key={s.id} value={s.id}>{s.register_name ?? tx("Caisse")} · {s.opened_by_name ?? ""}</option>)}
                   </select>
                 </Field>
               )}
@@ -202,14 +203,14 @@ export function ExpenseForm({ meta, edit, onClose, onSaved }: {
       )}
 
       <div className="mt-3 text-sm text-nx-mute">
-        {f.amount && <>Montant comptabilisé : <b className="text-nx-ink">{htg(amountHtg)}</b> · {nature === "fixed" ? "charge fixe" : "charge variable"}</>}
+        {f.amount && <>{tx("Montant comptabilisé :")} <b className="text-nx-ink">{htg(amountHtg)}</b> · {nature === "fixed" ? tx("charge fixe") : tx("charge variable")}</>}
       </div>
       {msg && <div className="mt-3"><Notice kind="error">{msg}</Notice></div>}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button className={btn} onClick={onClose}>Annuler</button>
-        {!recurring && (!edit || edit.status === "draft") && <button className={btn} disabled={busy || !valid} onClick={() => save(false)}>Enregistrer en brouillon</button>}
+        <button className={btn} onClick={onClose}>{tx("Annuler")}</button>
+        {!recurring && (!edit || edit.status === "draft") && <button className={btn} disabled={busy || !valid} onClick={() => save(false)}>{tx("Enregistrer en brouillon")}</button>}
         <button className={btnMain} disabled={busy || !valid} onClick={() => save(true)}>
-          {recurring ? "Créer la dépense récurrente" : edit ? (edit.status === "draft" ? "Enregistrer et soumettre" : "Enregistrer") : needsApproval ? "Soumettre à validation" : "Enregistrer"}
+          {recurring ? tx("Créer la dépense récurrente") : edit ? (edit.status === "draft" ? tx("Enregistrer et soumettre") : tx("Enregistrer")) : needsApproval ? tx("Soumettre à validation") : tx("Enregistrer")}
         </button>
       </div>
     </Modal>
@@ -246,7 +247,7 @@ export function ExpenseDetail({ id, meta, onClose, onChanged }: { id: string; me
     }).catch(() => setSessions([]));
   }, [pay?.source]);
 
-  if (!d) return <Modal title="Dépense" onClose={onClose}>{msg ? <Notice kind="error">{msg.text}</Notice> : <p className="text-sm text-nx-mute">Chargement…</p>}</Modal>;
+  if (!d) return <Modal title={tx("Dépense")} onClose={onClose}>{msg ? <Notice kind="error">{msg.text}</Notice> : <p className="text-sm text-nx-mute">{tx("Chargement…")}</p>}</Modal>;
   if (edit) return <ExpenseForm meta={meta} edit={d} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); load(); onChanged(); }} />;
 
   const open = d.status === "validated" || d.status === "partial";
@@ -256,22 +257,22 @@ export function ExpenseDetail({ id, meta, onClose, onChanged }: { id: string; me
     <Modal title={`${d.number} · ${d.description}`} onClose={onClose} wide>
       <div className="flex flex-wrap items-center gap-2">
         <Pill cls={STATUS_STYLE[d.status]}>{d.status_label}</Pill>
-        <Pill>{d.nature === "fixed" ? "Fixe" : "Variable"}</Pill>
-        {d.recurrence_id && <Pill>Récurrente</Pill>}
-        {d.overdue && <Pill cls="border-nx-hot/60 text-nx-hot">En retard</Pill>}
+        <Pill>{d.nature === "fixed" ? tx("Fixe") : tx("Variable")}</Pill>
+        {d.recurrence_id && <Pill>{tx("Récurrente")}</Pill>}
+        {d.overdue && <Pill cls="border-nx-hot/60 text-nx-hot">{tx("En retard")}</Pill>}
       </div>
-      {d.rejection_reason && d.status === "draft" && <div className="mt-3"><Notice kind="warn">Renvoyée en brouillon : {d.rejection_reason}</Notice></div>}
-      {d.cancel_reason && <div className="mt-3"><Notice>Annulée : {d.cancel_reason}</Notice></div>}
+      {d.rejection_reason && d.status === "draft" && <div className="mt-3"><Notice kind="warn">{tx("Renvoyée en brouillon :")} {d.rejection_reason}</Notice></div>}
+      {d.cancel_reason && <div className="mt-3"><Notice>{tx("Annulée :")} {d.cancel_reason}</Notice></div>}
 
       <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         {[
-          ["Montant", <>{money(d.amount_currency, d.currency)}{d.currency !== "HTG" && <span className="text-nx-mute"> · {htg(d.amount)} (taux {d.exchange_rate})</span>}</>],
-          ["Payé", htg(d.paid_amount)], ["Reste à payer", <b key="r">{htg(d.remaining)}</b>],
-          ["Catégorie", `${d.category_label}${d.subcategory_label ? ` › ${d.subcategory_label}` : ""}`],
-          ["Bénéficiaire", d.payee ?? "—"], ["Site", d.site ?? "Charge commune"],
-          ["Date", dfr(d.expense_date)], ["Échéance", dfr(d.due_date)], ["Dernier paiement", dfr(d.payment_date)],
-          ["Mode prévu", meta.methods[d.payment_method] ?? d.payment_method], ["Financement", d.funding_source ? meta.sources[d.funding_source] : "—"],
-          ["Pièce", d.reference ?? "—"], ["Saisie par", d.created_by ?? "—"], ["Approuvée par", d.approved_by ? `${d.approved_by} · ${dfr(d.approved_at)}` : "—"],
+          [tx("Montant"), <>{money(d.amount_currency, d.currency)}{d.currency !== "HTG" && <span className="text-nx-mute"> · {htg(d.amount)} (taux {d.exchange_rate})</span>}</>],
+          [tx("Payé"), htg(d.paid_amount)], [tx("Reste à payer"), <b key="r">{htg(d.remaining)}</b>],
+          [tx("Catégorie"), `${d.category_label}${d.subcategory_label ? ` › ${d.subcategory_label}` : ""}`],
+          [tx("Bénéficiaire"), d.payee ?? "—"], [tx("Site"), d.site ?? tx("Charge commune")],
+          [tx("Date"), dfr(d.expense_date)], [tx("Échéance"), dfr(d.due_date)], [tx("Dernier paiement"), dfr(d.payment_date)],
+          [tx("Mode prévu"), meta.methods[d.payment_method] ?? d.payment_method], [tx("Financement"), d.funding_source ? meta.sources[d.funding_source] : "—"],
+          [tx("Pièce"), d.reference ?? "—"], [tx("Saisie par"), d.created_by ?? "—"], [tx("Approuvée par"), d.approved_by ? `${d.approved_by} · ${dfr(d.approved_at)}` : "—"],
         ].map(([k, v], i) => (
           <div key={i}><dt className="text-xs text-nx-mute">{k}</dt><dd className="tabular-nums">{v}</dd></div>
         ))}
@@ -281,68 +282,68 @@ export function ExpenseDetail({ id, meta, onClose, onChanged }: { id: string; me
       {msg && <div className="mt-3"><Notice kind={msg.kind}>{msg.text}</Notice></div>}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {meta.can.write && (d.status === "draft" || d.status === "pending") && <button className={btn} onClick={() => setEdit(true)}>Modifier</button>}
-        {meta.can.write && d.status === "draft" && <button className={btnMain} onClick={() => act("/submit", undefined, "Dépense soumise.")}>Soumettre</button>}
+        {meta.can.write && (d.status === "draft" || d.status === "pending") && <button className={btn} onClick={() => setEdit(true)}>{tx("Modifier")}</button>}
+        {meta.can.write && d.status === "draft" && <button className={btnMain} onClick={() => act("/submit", undefined, tx("Dépense soumise."))}>{tx("Soumettre")}</button>}
         {meta.can.approve && d.status === "pending" && <>
-          <button className={btnMain} onClick={() => act("/approve", undefined, "Dépense validée.")}>Valider</button>
-          <button className={btn} onClick={() => setReason({ action: "reject", text: "" })}>Refuser</button>
+          <button className={btnMain} onClick={() => act("/approve", undefined, tx("Dépense validée."))}>{tx("Valider")}</button>
+          <button className={btn} onClick={() => setReason({ action: "reject", text: "" })}>{tx("Refuser")}</button>
         </>}
-        {meta.can.write && open && <button className={btnMain} onClick={() => setPay({ amount: String(remainingCur), method: d.payment_method === "mobile" ? "moncash" : d.payment_method, source: d.payment_method === "cash" ? "cash_register" : d.payment_method === "bank" || d.payment_method === "check" ? "bank" : "other", paid_on: today(), reference: "", session: "" })}>Enregistrer un paiement</button>}
-        {meta.can.write && d.status !== "cancelled" && d.status !== "paid" && d.paid_amount === 0 && <button className={btn} onClick={() => setReason({ action: "cancel", text: "" })}>Annuler la dépense</button>}
+        {meta.can.write && open && <button className={btnMain} onClick={() => setPay({ amount: String(remainingCur), method: d.payment_method === "mobile" ? "moncash" : d.payment_method, source: d.payment_method === "cash" ? "cash_register" : d.payment_method === "bank" || d.payment_method === "check" ? "bank" : "other", paid_on: today(), reference: "", session: "" })}>{tx("Enregistrer un paiement")}</button>}
+        {meta.can.write && d.status !== "cancelled" && d.status !== "paid" && d.paid_amount === 0 && <button className={btn} onClick={() => setReason({ action: "cancel", text: "" })}>{tx("Annuler la dépense")}</button>}
       </div>
 
       {reason && (
         <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-nx-line p-3">
-          <Field label={reason.action === "reject" ? "Motif du refus (renvoyée en brouillon)" : "Motif de l'annulation"} className="min-w-[260px] flex-1">
+          <Field label={reason.action === "reject" ? tx("Motif du refus (renvoyée en brouillon)") : tx("Motif de l'annulation")} className="min-w-[260px] flex-1">
             <input className={inputCls} value={reason.text} onChange={(e) => setReason({ ...reason, text: e.target.value })} autoFocus />
           </Field>
           <button className={btnMain} disabled={reason.text.trim().length < 3}
-                  onClick={async () => { if (await act(`/${reason.action}`, { reason: reason.text.trim() }, reason.action === "reject" ? "Dépense refusée." : "Dépense annulée.")) setReason(null); }}>Confirmer</button>
-          <button className={btn} onClick={() => setReason(null)}>Fermer</button>
+                  onClick={async () => { if (await act(`/${reason.action}`, { reason: reason.text.trim() }, reason.action === "reject" ? tx("Dépense refusée.") : tx("Dépense annulée."))) setReason(null); }}>{tx("Confirmer")}</button>
+          <button className={btn} onClick={() => setReason(null)}>{tx("Fermer")}</button>
         </div>
       )}
 
       {pay && (
         <div className="mt-3 rounded-lg border border-nx-line p-3">
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label={`Montant (${d.currency})`} hint={`Reste : ${money(remainingCur, d.currency)}`}>
+            <Field label={tx("Montant ({0})", d.currency)} hint={tx("Reste : {0}", money(remainingCur, d.currency))}>
               <input type="number" className={inputCls} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
             </Field>
-            <Field label="Date"><input type="date" className={inputCls} value={pay.paid_on} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></Field>
-            <Field label="Mode">
+            <Field label={tx("Date")}><input type="date" className={inputCls} value={pay.paid_on} onChange={(e) => setPay({ ...pay, paid_on: e.target.value })} /></Field>
+            <Field label={tx("Mode")}>
               <select className={inputCls} value={pay.method} onChange={(e) => setPay({ ...pay, method: e.target.value, source: e.target.value === "cash" ? pay.source : pay.source === "cash_register" ? "other" : pay.source })}>
                 {Object.entries(meta.methods).filter(([k]) => k !== "mobile").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </Field>
-            <Field label="Payé depuis">
+            <Field label={tx("Payé depuis")}>
               <select className={inputCls} value={pay.source} onChange={(e) => setPay({ ...pay, source: e.target.value })}>
                 {Object.entries(meta.sources).filter(([k]) => k !== "cash_register" || pay.method === "cash").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>
             </Field>
             {pay.source === "cash_register" && (
-              <Field label="Session de caisse">
+              <Field label={tx("Session de caisse")}>
                 <select className={inputCls} value={pay.session} onChange={(e) => setPay({ ...pay, session: e.target.value })}>
-                  {!sessions.length && <option value="">Aucune caisse ouverte</option>}
-                  {sessions.map((s) => <option key={s.id} value={s.id}>{s.register_name ?? "Caisse"} · {s.opened_by_name ?? ""}</option>)}
+                  {!sessions.length && <option value="">{tx("Aucune caisse ouverte")}</option>}
+                  {sessions.map((s) => <option key={s.id} value={s.id}>{s.register_name ?? tx("Caisse")} · {s.opened_by_name ?? ""}</option>)}
                 </select>
               </Field>
             )}
-            <Field label="Référence (n° de chèque, transaction…)"><input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></Field>
+            <Field label={tx("Référence (n° de chèque, transaction…)")}><input className={inputCls} value={pay.reference} onChange={(e) => setPay({ ...pay, reference: e.target.value })} /></Field>
           </div>
-          <p className="mt-2 text-[11px] text-nx-mute">MonCash et NatCash sont enregistrés comme mode de paiement ; le transfert lui-même se fait dans l'application de l'opérateur.</p>
+          <p className="mt-2 text-[11px] text-nx-mute">{tx("MonCash et NatCash sont enregistrés comme mode de paiement ; le transfert lui-même se fait dans l'application de l'opérateur.")}</p>
           <div className="mt-3 flex gap-2">
             <button className={btnMain} disabled={!(Number(pay.amount) > 0)} onClick={async () => {
               if (await act("/payments", { amount: Number(pay.amount), currency: d.currency, method: pay.method, source: pay.source, paid_on: pay.paid_on,
-                reference: pay.reference || null, cash_session_id: pay.source === "cash_register" ? pay.session || null : null }, "Paiement enregistré.")) setPay(null);
-            }}>Enregistrer le paiement</button>
-            <button className={btn} onClick={() => setPay(null)}>Fermer</button>
+                reference: pay.reference || null, cash_session_id: pay.source === "cash_register" ? pay.session || null : null }, tx("Paiement enregistré."))) setPay(null);
+            }}>{tx("Enregistrer le paiement")}</button>
+            <button className={btn} onClick={() => setPay(null)}>{tx("Fermer")}</button>
           </div>
         </div>
       )}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <section>
-          <h3 className="mb-2 text-sm font-semibold">Paiements</h3>
+          <h3 className="mb-2 text-sm font-semibold">{tx("Paiements")}</h3>
           {d.payments.length ? (
             <table className="w-full text-sm">
               <tbody className="divide-y divide-nx-line/60">
@@ -350,31 +351,31 @@ export function ExpenseDetail({ id, meta, onClose, onChanged }: { id: string; me
                   <tr key={p.id}>
                     <td className="py-1.5">{dfr(p.paid_on)}<div className="text-xs text-nx-mute">{p.method_label} · {p.source_label}{p.reference ? ` · ${p.reference}` : ""}</div></td>
                     <td className="text-right tabular-nums">{money(p.amount_currency, p.currency)}</td>
-                    <td className="w-8 text-right">{meta.can.approve && <button className="text-xs text-nx-mute hover:text-nx-hot" title="Supprimer ce paiement"
-                      onClick={() => act(`/payments/${p.id}`, undefined, "Paiement supprimé.")}>✕</button>}</td>
+                    <td className="w-8 text-right">{meta.can.approve && <button className="text-xs text-nx-mute hover:text-nx-hot" title={tx("Supprimer ce paiement")}
+                      onClick={() => act(`/payments/${p.id}`, undefined, tx("Paiement supprimé."))}>✕</button>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          ) : <p className="text-sm text-nx-mute">Aucun paiement.</p>}
+          ) : <p className="text-sm text-nx-mute">{tx("Aucun paiement.")}</p>}
         </section>
         <section>
-          <h3 className="mb-2 text-sm font-semibold">Justificatifs</h3>
+          <h3 className="mb-2 text-sm font-semibold">{tx("Justificatifs")}</h3>
           <ul className="space-y-1 text-sm">
             {d.attachment_list.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-2">
                 <button className="truncate text-nx-cyan hover:underline" onClick={() => openAttachment(a.id, a.filename)}>{a.filename}</button>
-                <span className="whitespace-nowrap text-xs text-nx-mute">{Math.ceil(a.size / 1024)} Ko · {dfr(a.uploaded_at)}</span>
+                <span className="whitespace-nowrap text-xs text-nx-mute">{Math.ceil(a.size / 1024)} {tx("Ko ·")} {dfr(a.uploaded_at)}</span>
               </li>
             ))}
-            {!d.attachment_list.length && <li className="text-nx-mute">Aucun justificatif.</li>}
+            {!d.attachment_list.length && <li className="text-nx-mute">{tx("Aucun justificatif.")}</li>}
           </ul>
           {meta.can.write && d.status !== "cancelled" && (
             <label className={`${btn} mt-2 inline-block cursor-pointer`}>
-              Joindre un fichier
+              {tx("Joindre un fichier")}
               <input type="file" accept="application/pdf,image/*" className="hidden" onChange={async (e) => {
                 const file = e.target.files?.[0]; if (!file) return;
-                try { await uploadAttachment(d.id, file); await load(); onChanged(); setMsg({ kind: "ok", text: "Justificatif joint." }); }
+                try { await uploadAttachment(d.id, file); await load(); onChanged(); setMsg({ kind: "ok", text: tx("Justificatif joint.") }); }
                 catch (x) { setMsg({ kind: "error", text: err(x) }); }
               }} />
             </label>
@@ -383,12 +384,12 @@ export function ExpenseDetail({ id, meta, onClose, onChanged }: { id: string; me
       </div>
 
       <section className="mt-5">
-        <h3 className="mb-2 text-sm font-semibold">Historique</h3>
+        <h3 className="mb-2 text-sm font-semibold">{tx("Historique")}</h3>
         <ol className="space-y-1 text-xs text-nx-mute">
           {d.history.map((h, i) => (
-            <li key={i}><span className="tabular-nums">{new Date(h.at).toLocaleString("fr-FR")}</span> · {h.by ?? "Système"} · {ACTION[h.action] ?? h.action}</li>
+            <li key={i}><span className="tabular-nums">{new Date(h.at).toLocaleString(locale())}</span> · {h.by ?? tx("Système")} · {ACTION[h.action] ?? h.action}</li>
           ))}
-          {!d.history.length && <li>Aucun événement.</li>}
+          {!d.history.length && <li>{tx("Aucun événement.")}</li>}
         </ol>
       </section>
     </Modal>
@@ -396,9 +397,9 @@ export function ExpenseDetail({ id, meta, onClose, onChanged }: { id: string; me
 }
 
 const ACTION: Record<string, string> = {
-  "expenses.create": "Création", "expenses.update": "Modification", "expenses.submit": "Soumission", "expenses.approve": "Validation",
-  "expenses.reject": "Refus", "expenses.cancel": "Annulation", "expenses.pay": "Paiement", "expenses.payment.delete": "Suppression d'un paiement",
-  "expenses.attachment.add": "Justificatif joint", "expenses.attachment.delete": "Justificatif retiré", "finance.expense.create": "Saisie rapide (Finance)",
+  "expenses.create": tx("Création"), "expenses.update": tx("Modification"), "expenses.submit": tx("Soumission"), "expenses.approve": tx("Validation"),
+  "expenses.reject": tx("Refus"), "expenses.cancel": tx("Annulation"), "expenses.pay": tx("Paiement"), "expenses.payment.delete": tx("Suppression d'un paiement"),
+  "expenses.attachment.add": tx("Justificatif joint"), "expenses.attachment.delete": tx("Justificatif retiré"), "finance.expense.create": tx("Saisie rapide (Finance)"),
 };
 
 /* ------------------------------------------------------------------ liste */
@@ -431,46 +432,46 @@ export function ExpenseList({ meta, mode, siteId, reloadKey, onOpen, onNew }: {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input className={`${sel} w-56`} placeholder="Rechercher (n°, description, bénéficiaire)" value={flt.q} onChange={(x) => set("q", x.target.value)} />
+        <input className={`${sel} w-56`} placeholder={tx("Rechercher (n°, description, bénéficiaire)")} value={flt.q} onChange={(x) => set("q", x.target.value)} />
         {mode === "all" && (
-          <select className={sel} value={flt.status} onChange={(x) => set("status", x.target.value)} aria-label="Statut">
-            <option value="">Tous statuts</option>
+          <select className={sel} value={flt.status} onChange={(x) => set("status", x.target.value)} aria-label={tx("Statut")}>
+            <option value="">{tx("Tous statuts")}</option>
             {Object.entries(meta.statuses).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-            <option value="validated,partial">Impayées</option>
+            <option value="validated,partial">{tx("Impayées")}</option>
           </select>
         )}
-        <select className={sel} value={flt.category} onChange={(x) => set("category", x.target.value)} aria-label="Catégorie">
-          <option value="">Toutes catégories</option>
+        <select className={sel} value={flt.category} onChange={(x) => set("category", x.target.value)} aria-label={tx("Catégorie")}>
+          <option value="">{tx("Toutes catégories")}</option>
           {meta.categories.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
         </select>
-        <select className={sel} value={flt.payee_id} onChange={(x) => set("payee_id", x.target.value)} aria-label="Bénéficiaire">
-          <option value="">Tous bénéficiaires</option>
+        <select className={sel} value={flt.payee_id} onChange={(x) => set("payee_id", x.target.value)} aria-label={tx("Bénéficiaire")}>
+          <option value="">{tx("Tous bénéficiaires")}</option>
           {meta.payees.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <select className={sel} value={flt.nature} onChange={(x) => set("nature", x.target.value)} aria-label="Nature">
-          <option value="">Fixes et variables</option><option value="fixed">Fixes</option><option value="variable">Variables</option>
+        <select className={sel} value={flt.nature} onChange={(x) => set("nature", x.target.value)} aria-label={tx("Nature")}>
+          <option value="">{tx("Fixes et variables")}</option><option value="fixed">{tx("Fixes")}</option><option value="variable">{tx("Variables")}</option>
         </select>
-        <input type="date" className={sel} value={flt.from} onChange={(x) => set("from", x.target.value)} aria-label="Du" />
-        <input type="date" className={sel} value={flt.to} onChange={(x) => set("to", x.target.value)} aria-label="Au" />
+        <input type="date" className={sel} value={flt.from} onChange={(x) => set("from", x.target.value)} aria-label={tx("Du")} />
+        <input type="date" className={sel} value={flt.to} onChange={(x) => set("to", x.target.value)} aria-label={tx("Au")} />
         <div className="flex-1" />
-        {meta.can.write && <button className={btnMain} onClick={onNew}>+ Nouvelle dépense</button>}
+        {meta.can.write && <button className={btnMain} onClick={onNew}>{tx("+ Nouvelle dépense")}</button>}
       </div>
       {e && <Notice kind="error">{e}</Notice>}
       {data && (
         <>
           <div className="flex flex-wrap gap-4 text-sm text-nx-mute">
-            <span>{data.total} dépense(s)</span>
-            <span>Montant : <b className="text-nx-ink tabular-nums">{htg(data.amount)}</b></span>
-            <span>Payé : <b className="text-nx-ink tabular-nums">{htg(data.paid)}</b></span>
-            <span>Reste : <b className="text-nx-ink tabular-nums">{htg(data.amount - data.paid)}</b></span>
+            <span>{data.total} {tx("dépense(s)")}</span>
+            <span>{tx("Montant :")} <b className="text-nx-ink tabular-nums">{htg(data.amount)}</b></span>
+            <span>{tx("Payé :")} <b className="text-nx-ink tabular-nums">{htg(data.paid)}</b></span>
+            <span>{tx("Reste :")} <b className="text-nx-ink tabular-nums">{htg(data.amount - data.paid)}</b></span>
           </div>
           <div className="overflow-x-auto rounded-xl border border-nx-line bg-nx-panel">
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-nx-mute">
                 <tr className="border-b border-nx-line">
-                  <th className="px-3 py-2">N°</th><th className="px-3 py-2">{mode === "due" ? "Échéance" : "Date"}</th>
-                  <th className="px-3 py-2">Description</th><th className="px-3 py-2">Catégorie</th><th className="px-3 py-2">Bénéficiaire</th>
-                  <th className="px-3 py-2 text-right">Montant</th><th className="px-3 py-2 text-right">Reste</th><th className="px-3 py-2">Statut</th>
+                  <th className="px-3 py-2">N°</th><th className="px-3 py-2">{mode === "due" ? tx("Échéance") : tx("Date")}</th>
+                  <th className="px-3 py-2">{tx("Description")}</th><th className="px-3 py-2">{tx("Catégorie")}</th><th className="px-3 py-2">{tx("Bénéficiaire")}</th>
+                  <th className="px-3 py-2 text-right">{tx("Montant")}</th><th className="px-3 py-2 text-right">{tx("Reste")}</th><th className="px-3 py-2">{tx("Statut")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-nx-line/60">
@@ -478,23 +479,23 @@ export function ExpenseList({ meta, mode, siteId, reloadKey, onOpen, onNew }: {
                   <tr key={x.id} className="cursor-pointer hover:bg-nx-cyan/5" onClick={() => onOpen(x.id)}>
                     <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{x.number}</td>
                     <td className={`whitespace-nowrap px-3 py-2 ${mode === "due" && x.overdue ? "text-nx-hot" : ""}`}>{dfr(mode === "due" ? x.due_date : x.expense_date)}</td>
-                    <td className="px-3 py-2">{x.description}{x.attachments > 0 && <span className="ml-1 text-xs text-nx-mute" title="Justificatif joint">📎</span>}{x.recurrence_id && <span className="ml-1 text-xs text-nx-mute" title="Récurrente">↻</span>}</td>
+                    <td className="px-3 py-2">{x.description}{x.attachments > 0 && <span className="ml-1 text-xs text-nx-mute" title={tx("Justificatif joint")}>📎</span>}{x.recurrence_id && <span className="ml-1 text-xs text-nx-mute" title={tx("Récurrente")}>↻</span>}</td>
                     <td className="px-3 py-2">{x.category_label}{x.subcategory_label && <div className="text-xs text-nx-mute">{x.subcategory_label}</div>}</td>
                     <td className="px-3 py-2">{x.payee ?? "—"}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(x.amount_currency, x.currency)}{x.currency !== "HTG" && <div className="text-xs text-nx-mute">{htg(x.amount)}</div>}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{x.remaining > 0 && x.status !== "cancelled" ? htg(x.remaining) : "—"}</td>
-                    <td className="px-3 py-2"><Pill cls={STATUS_STYLE[x.status]}>{x.status_label}</Pill>{x.overdue && <Pill cls="ml-1 border-nx-hot/60 text-nx-hot">En retard</Pill>}</td>
+                    <td className="px-3 py-2"><Pill cls={STATUS_STYLE[x.status]}>{x.status_label}</Pill>{x.overdue && <Pill cls="ml-1 border-nx-hot/60 text-nx-hot">{tx("En retard")}</Pill>}</td>
                   </tr>
                 ))}
-                {!data.items.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-nx-mute">Aucune dépense.</td></tr>}
+                {!data.items.length && <tr><td colSpan={8} className="px-3 py-6 text-center text-nx-mute">{tx("Aucune dépense.")}</td></tr>}
               </tbody>
             </table>
           </div>
           {data.pages > 1 && (
             <div className="flex items-center gap-2 text-sm">
-              <button className={btn} disabled={page <= 1} onClick={() => setPage(page - 1)}>Précédent</button>
-              <span className="text-nx-mute">Page {page} / {data.pages}</span>
-              <button className={btn} disabled={page >= data.pages} onClick={() => setPage(page + 1)}>Suivant</button>
+              <button className={btn} disabled={page <= 1} onClick={() => setPage(page - 1)}>{tx("Précédent")}</button>
+              <span className="text-nx-mute">{tx("Page")} {page} / {data.pages}</span>
+              <button className={btn} disabled={page >= data.pages} onClick={() => setPage(page + 1)}>{tx("Suivant")}</button>
             </div>
           )}
         </>

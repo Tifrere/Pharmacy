@@ -1,5 +1,5 @@
 export type Currency = "HTG" | "USD";
-export type Lang = "fr" | "ht";
+export type Lang = "fr" | "en";
 export type Metric = "revenue" | "tickets" | "margin_pct";
 
 export type ExchangeRate = {

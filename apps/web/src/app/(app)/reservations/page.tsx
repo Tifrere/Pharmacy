@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -38,7 +39,7 @@ export default function ReservationsPage() {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [statusFilter]);
 
   async function release(r: Reservation) {
-    if (!confirm(`Libérer la réservation de ${r.quantity} ?`)) return;
+    if (!confirm(tx("Libérer la réservation de {0} ?", r.quantity))) return;
     try {
       await apiFetch("/api/v1/stock/release", {
         method: "POST",
@@ -49,7 +50,7 @@ export default function ReservationsPage() {
   }
 
   async function consume(r: Reservation) {
-    if (!confirm(`Consommer (sortir du stock) ${r.quantity} ?`)) return;
+    if (!confirm(tx("Consommer (sortir du stock) {0} ?", r.quantity))) return;
     try {
       await apiFetch("/api/v1/stock/consume", {
         method: "POST",
@@ -60,12 +61,12 @@ export default function ReservationsPage() {
   }
 
   async function expire() {
-    if (!confirm("Expirer toutes les réservations dues ?")) return;
+    if (!confirm(tx("Expirer toutes les réservations dues ?"))) return;
     try {
       const res = await apiFetch<{ expired: number }>("/api/v1/stock/reservations/expire", {
         method: "POST",
       });
-      alert(`${res.expired} réservation(s) expirée(s)`);
+      alert(tx("{0} réservation(s) expirée(s)", res.expired));
       await load();
     } catch (e: any) { setErr(e.message); }
   }
@@ -75,8 +76,8 @@ export default function ReservationsPage() {
       <div className="p-8 space-y-4">
         <header className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Réservations de stock</h1>
-            <p className="text-sm text-slate-500">{total} réservation(s)</p>
+            <h1 className="text-2xl font-bold">{tx("Réservations de stock")}</h1>
+            <p className="text-sm text-slate-500">{total} {tx("réservation(s)")}</p>
           </div>
           <div className="flex items-center gap-2">
             <select
@@ -84,14 +85,14 @@ export default function ReservationsPage() {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="active">Actives</option>
-              <option value="consumed">Consommées</option>
-              <option value="released">Libérées</option>
-              <option value="expired">Expirées</option>
-              <option value="">Toutes</option>
+              <option value="active">{tx("Actives")}</option>
+              <option value="consumed">{tx("Consommées")}</option>
+              <option value="released">{tx("Libérées")}</option>
+              <option value="expired">{tx("Expirées")}</option>
+              <option value="">{tx("Toutes")}</option>
             </select>
             <button className="border px-4 py-2 rounded text-sm" onClick={expire}>
-              Expirer les dues
+              {tx("Expirer les dues")}
             </button>
           </div>
         </header>
@@ -102,19 +103,19 @@ export default function ReservationsPage() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
-                <th className="text-left px-3 py-2">Item</th>
-                <th className="text-left px-3 py-2">Type</th>
-                <th className="text-right px-3 py-2">Quantité</th>
-                <th className="text-left px-3 py-2">Référence</th>
-                <th className="text-left px-3 py-2">Statut</th>
-                <th className="text-left px-3 py-2">Expire</th>
+                <th className="text-left px-3 py-2">{tx("Item")}</th>
+                <th className="text-left px-3 py-2">{tx("Type")}</th>
+                <th className="text-right px-3 py-2">{tx("Quantité")}</th>
+                <th className="text-left px-3 py-2">{tx("Référence")}</th>
+                <th className="text-left px-3 py-2">{tx("Statut")}</th>
+                <th className="text-left px-3 py-2">{tx("Expire")}</th>
                 <th className="px-3 py-2 w-40" />
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                  Aucune réservation
+                  {tx("Aucune réservation")}
                 </td></tr>
               )}
               {rows.map((r) => (
@@ -138,10 +139,10 @@ export default function ReservationsPage() {
                     {r.status === "active" && (
                       <>
                         <button className="text-green-600 hover:underline text-xs" onClick={() => consume(r)}>
-                          Consommer
+                          {tx("Consommer")}
                         </button>
                         <button className="text-red-600 hover:underline text-xs" onClick={() => release(r)}>
-                          Libérer
+                          {tx("Libérer")}
                         </button>
                       </>
                     )}

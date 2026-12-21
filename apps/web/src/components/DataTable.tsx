@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { ReactNode } from "react";
 
 export type Column<T> = {
@@ -42,10 +43,10 @@ export default function DataTable<T extends { id: string }>({
         </thead>
         <tbody>
           {loading && (
-            <tr><td colSpan={columns.length + 1} className="px-3 py-6 text-center text-slate-400">Chargement…</td></tr>
+            <tr><td colSpan={columns.length + 1} className="px-3 py-6 text-center text-slate-400">{tx("Chargement…")}</td></tr>
           )}
           {!loading && rows.length === 0 && (
-            <tr><td colSpan={columns.length + 1} className="px-3 py-6 text-center text-slate-400">Aucun résultat</td></tr>
+            <tr><td colSpan={columns.length + 1} className="px-3 py-6 text-center text-slate-400">{tx("Aucun résultat")}</td></tr>
           )}
           {!loading && rows.map((row) => (
             <tr key={row.id} className="border-t">
@@ -56,8 +57,8 @@ export default function DataTable<T extends { id: string }>({
               ))}
               {(onEdit || onDelete) && (
                 <td className="px-3 py-2 text-right space-x-2 whitespace-nowrap">
-                  {onEdit && <button className="text-blue-600 hover:underline" onClick={() => onEdit(row)}>Éditer</button>}
-                  {onDelete && <button className="text-red-600 hover:underline" onClick={() => onDelete(row)}>Suppr.</button>}
+                  {onEdit && <button className="text-blue-600 hover:underline" onClick={() => onEdit(row)}>{tx("Éditer")}</button>}
+                  {onDelete && <button className="text-red-600 hover:underline" onClick={() => onDelete(row)}>{tx("Suppr.")}</button>}
                 </td>
               )}
             </tr>

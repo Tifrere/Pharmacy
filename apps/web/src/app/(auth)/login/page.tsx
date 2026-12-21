@@ -1,7 +1,9 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import LangSwitch from "@/components/LangSwitch";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,7 +30,7 @@ export default function LoginPage() {
       localStorage.setItem("refresh_token", res.refresh_token);
       router.push("/dashboard");
     } catch (e: any) {
-      setErr(e.message ?? "Erreur");
+      setErr(e.message ?? tx("Erreur"));
     } finally {
       setLoading(false);
     }
@@ -37,18 +39,18 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen flex items-center justify-center">
       <form onSubmit={onSubmit} className="w-full max-w-sm space-y-3 bg-white p-8 rounded shadow">
-        <h1 className="text-2xl font-bold">NEURYNEX Pharmacy</h1>
-        <p className="text-sm text-slate-500">Pharmacy Management &amp; Intelligence</p>
+        <div className="flex items-center justify-between gap-2"><h1 className="text-2xl font-bold">{tx("NEURYNEX Pharmacy")}</h1><LangSwitch /></div>
+        <p className="text-sm text-slate-500">{tx("Pharmacy Management & Intelligence")}</p>
         <input
           className="border p-2 w-full rounded"
-          placeholder="Slug pharmacie"
+          placeholder={tx("Slug pharmacie")}
           value={tenant}
           onChange={(e) => setTenant(e.target.value)}
           required
         />
         <input
           className="border p-2 w-full rounded"
-          placeholder="Email"
+          placeholder={tx("Email")}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -56,7 +58,7 @@ export default function LoginPage() {
         />
         <input
           className="border p-2 w-full rounded"
-          placeholder="Mot de passe"
+          placeholder={tx("Mot de passe")}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -67,7 +69,7 @@ export default function LoginPage() {
           className="bg-black text-white p-2 w-full rounded disabled:opacity-50"
           disabled={loading}
         >
-          {loading ? "Connexion…" : "Se connecter"}
+          {loading ? tx("Connexion…") : tx("Se connecter")}
         </button>
       </form>
     </main>

@@ -1,4 +1,5 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import ErrorBanner from "@/components/ErrorBanner";
@@ -34,7 +35,7 @@ export default function ResourceList<T extends { id: string }>({
       setData(await apiFetch<PageData<T>>(`${endpoint}${sep}page=${page}&size=20`));
       setErr(null);
     } catch (e: any) {
-      setErr(e?.message ?? "Erreur");
+      setErr(e?.message ?? tx("Erreur"));
     }
   }, [endpoint, page]);
 
@@ -51,7 +52,7 @@ export default function ResourceList<T extends { id: string }>({
         </header>
         {note && <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">{note}</p>}
         {err && <ErrorBanner message={err} />}
-        {!data && !err && <p className="text-sm text-slate-500">Chargement…</p>}
+        {!data && !err && <p className="text-sm text-slate-500">{tx("Chargement…")}</p>}
         {data && (
           <>
             <div className="overflow-x-auto rounded border bg-white">
@@ -69,7 +70,7 @@ export default function ResourceList<T extends { id: string }>({
                   {data.items.length === 0 && (
                     <tr>
                       <td colSpan={columns.length} className="px-3 py-6 text-center text-slate-400">
-                        Aucun élément
+                        {tx("Aucun élément")}
                       </td>
                     </tr>
                   )}
@@ -86,7 +87,7 @@ export default function ResourceList<T extends { id: string }>({
               </table>
             </div>
             <div className="flex items-center justify-between text-sm text-slate-500">
-              <span>{data.total} élément(s)</span>
+              <span>{data.total} {tx("élément(s)")}</span>
               <div className="space-x-2">
                 <button className="rounded border px-2 py-1 disabled:opacity-40" disabled={page <= 1} onClick={() => setPage(page - 1)}>
                   ←
@@ -107,8 +108,8 @@ export default function ResourceList<T extends { id: string }>({
 }
 
 export const fmtDate = (v: string | null | undefined) =>
-  v ? new Date(v).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+  v ? new Date(v).toLocaleDateString(locale(), { day: "2-digit", month: "short", year: "numeric" }) : "—";
 export const fmtDateTime = (v: string | null | undefined) =>
-  v ? new Date(v).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
-export const fmtHTG = (v: number) => `${new Intl.NumberFormat("fr-FR").format(Math.round(v))} HTG`;
+  v ? new Date(v).toLocaleString(locale(), { dateStyle: "short", timeStyle: "short" }) : "—";
+export const fmtHTG = (v: number) => `${new Intl.NumberFormat(locale()).format(Math.round(v))} HTG`;
 export const shortId = (v: string | null | undefined) => (v ? v.slice(0, 8) : "—");

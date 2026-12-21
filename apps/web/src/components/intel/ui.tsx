@@ -1,10 +1,11 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 /* Petits éléments partagés des écrans d'intelligence (optimisation, réseau, rentabilité, simulation, modèles). */
 
-const nf = (d = 0) => new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: d });
+const nf = (d = 0) => new Intl.NumberFormat(locale(), { minimumFractionDigits: 0, maximumFractionDigits: d });
 export const num = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? "—" : nf(d).format(v));
 export const htg = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${nf(0).format(Math.abs(v) < 0.5 ? 0 : v)} HTG`);
-export const htgk = (v: number) => (Math.abs(v) >= 1_000_000 ? `${nf(1).format(v / 1_000_000)} M HTG` : Math.abs(v) >= 10_000 ? `${nf(0).format(v / 1000)} k HTG` : htg(v));
+export const htgk = (v: number) => (Math.abs(v) >= 1_000_000 ? `${nf(1).format(v / 1_000_000)} M HTG` : Math.abs(v) >= 10_000 ? tx("{0} k HTG", nf(0).format(v / 1000)) : htg(v));
 export const pct = (v: number | null | undefined, d = 1) => (v === null || v === undefined ? "—" : `${nf(d).format(v)} %`);
 export const signed = (v: number) => `${v > 0 ? "+" : ""}${htgk(v)}`;
 

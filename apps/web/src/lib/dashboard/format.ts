@@ -1,7 +1,8 @@
+import { locale } from "@/lib/i18n";
 import type { Currency, Lang } from "./types";
 
 const nf = (digits = 0) =>
-  new Intl.NumberFormat("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** Les montants arrivent en HTG ; l'USD est calculé au taux du jour. */
 export function money(htg: number, cur: Currency, rate: number, compact = false): string {
@@ -22,5 +23,5 @@ export const pct = (v: number | null) => (v === null ? "—" : `${nf(1).format(v
 
 export function shortDate(iso: string, lang: Lang): string {
   const d = new Date(`${iso}T12:00:00`);
-  return d.toLocaleDateString(lang === "fr" ? "fr-FR" : "fr-HT", { day: "2-digit", month: "short" });
+  return d.toLocaleDateString(locale(), { day: "2-digit", month: "short" });
 }

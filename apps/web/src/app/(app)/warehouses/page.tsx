@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -25,11 +26,11 @@ export default function WarehousesPage() {
   return (
     <AppShell>
       <div className="p-8 space-y-4">
-        <h1 className="text-2xl font-bold">Entrepôts</h1>
+        <h1 className="text-2xl font-bold">{tx("Entrepôts")}</h1>
         <div className="flex gap-2">
-          <input className="border p-2 rounded" placeholder="Code" value={code} onChange={e => setCode(e.target.value)} />
-          <input className="border p-2 rounded" placeholder="Nom" value={name} onChange={e => setName(e.target.value)} />
-          <button className="bg-black text-white px-4 py-2 rounded" onClick={create}>+ Créer</button>
+          <input className="border p-2 rounded" placeholder={tx("Code")} value={code} onChange={e => setCode(e.target.value)} />
+          <input className="border p-2 rounded" placeholder={tx("Nom")} value={name} onChange={e => setName(e.target.value)} />
+          <button className="bg-black text-white px-4 py-2 rounded" onClick={create}>{tx("+ Créer")}</button>
         </div>
         <ul className="space-y-1">
           {rows.map(w => (

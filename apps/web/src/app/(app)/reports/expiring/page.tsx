@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -15,7 +16,7 @@ type Report = {
 };
 
 const BUCKET_LABEL: Record<string, string> = {
-  expired: "Expiré", j0_j7: "≤ 7 jours", j8_j30: "8–30 jours", j31_j90: "31–90 jours",
+  expired: tx("Expiré"), j0_j7: tx("≤ 7 jours"), j8_j30: tx("8–30 jours"), j31_j90: tx("31–90 jours"),
 };
 const BUCKET_STYLE: Record<string, string> = {
   expired: "bg-red-100 text-red-700",
@@ -38,43 +39,43 @@ export default function ExpiringReportPage() {
     <AppShell>
       <div className="p-8 space-y-4">
         <header className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Rapport péremptions</h1>
+          <h1 className="text-2xl font-bold">{tx("Rapport péremptions")}</h1>
           <select
             className="border p-2 rounded"
             value={horizon}
             onChange={(e) => setHorizon(parseInt(e.target.value, 10))}
           >
-            <option value={30}>30 jours</option>
-            <option value={60}>60 jours</option>
-            <option value={90}>90 jours</option>
-            <option value={180}>180 jours</option>
+            <option value={30}>{tx("30 jours")}</option>
+            <option value={60}>{tx("60 jours")}</option>
+            <option value={90}>{tx("90 jours")}</option>
+            <option value={180}>{tx("180 jours")}</option>
           </select>
         </header>
         {err && <p className="text-red-600">{err}</p>}
-        {!data && !err && <p>Chargement…</p>}
+        {!data && !err && <p>{tx("Chargement…")}</p>}
         {data && (
           <>
             <div className="grid grid-cols-3 gap-4">
-              <Card label="Lignes" value={data.total_lines.toString()} />
-              <Card label="Quantité totale" value={data.total_quantity.toFixed(0)} />
-              <Card label="Valeur (coût)" value={`$${data.total_value.toLocaleString()}`} />
+              <Card label={tx("Lignes")} value={data.total_lines.toString()} />
+              <Card label={tx("Quantité totale")} value={data.total_quantity.toFixed(0)} />
+              <Card label={tx("Valeur (coût)")} value={`$${data.total_value.toLocaleString()}`} />
             </div>
             <div className="bg-white border rounded overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
-                    <th className="text-left px-3 py-2">Lot</th>
-                    <th className="text-left px-3 py-2">Code</th>
-                    <th className="text-left px-3 py-2">Nom</th>
-                    <th className="text-left px-3 py-2">Expiration</th>
-                    <th className="text-right px-3 py-2">Jours</th>
-                    <th className="text-right px-3 py-2">Qté</th>
-                    <th className="text-left px-3 py-2">Statut</th>
+                    <th className="text-left px-3 py-2">{tx("Lot")}</th>
+                    <th className="text-left px-3 py-2">{tx("Code")}</th>
+                    <th className="text-left px-3 py-2">{tx("Nom")}</th>
+                    <th className="text-left px-3 py-2">{tx("Expiration")}</th>
+                    <th className="text-right px-3 py-2">{tx("Jours")}</th>
+                    <th className="text-right px-3 py-2">{tx("Qté")}</th>
+                    <th className="text-left px-3 py-2">{tx("Statut")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.lines.length === 0 && (
-                    <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">Aucun lot concerné</td></tr>
+                    <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">{tx("Aucun lot concerné")}</td></tr>
                   )}
                   {data.lines.map((l) => (
                     <tr key={l.batch_id} className="border-t">

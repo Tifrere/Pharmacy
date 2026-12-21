@@ -1,15 +1,17 @@
+import { tx } from "@/lib/i18n";
 import "./globals.css";
 import type { Metadata } from "next";
+import LangGate from "@/components/LangGate";
 
 export const metadata: Metadata = {
-  title: "NEURYNEX Pharmacy",
-  description: "Pharmacy Management & Intelligence",
+  title: tx("NEURYNEX Pharmacy"),
+  description: tx("Pharmacy Management & Intelligence"),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body><LangGate>{children}</LangGate></body>
     </html>
   );
 }

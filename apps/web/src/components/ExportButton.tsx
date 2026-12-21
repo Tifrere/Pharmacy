@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { downloadBlob } from "@/lib/csv";
 
 export default function ExportButton({ entity }: { entity: string }) {
@@ -9,7 +10,7 @@ export default function ExportButton({ entity }: { entity: string }) {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     if (!res.ok) {
-      alert(`Erreur export: ${res.status}`);
+      alert(tx("Erreur export: {0}", res.status));
       return;
     }
     const blob = await res.blob();
@@ -24,13 +25,13 @@ export default function ExportButton({ entity }: { entity: string }) {
         className="border px-3 py-2 rounded text-sm"
         onClick={() => download("csv")}
       >
-        Export CSV
+        {tx("Export CSV")}
       </button>
       <button
         className="border px-3 py-2 rounded text-sm"
         onClick={() => download("xlsx")}
       >
-        Export Excel
+        {tx("Export Excel")}
       </button>
     </div>
   );

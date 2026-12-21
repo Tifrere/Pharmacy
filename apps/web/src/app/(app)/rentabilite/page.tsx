@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import AppShell from "@/components/AppShell";
@@ -31,15 +32,15 @@ function range(p: string): [string, string] {
 const fr = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 
 const LINES: { k: keyof Site; label: string; sign?: -1; strong?: boolean; help?: string }[] = [
-  { k: "net_revenue", label: "CA HT après remises" },
-  { k: "cogs", label: "Coût des ventes", sign: -1 },
-  { k: "gross_margin", label: "Marge brute", strong: true },
-  { k: "losses", label: "Pertes (destructions, démarque)", sign: -1 },
-  { k: "direct", label: "Charges du site", sign: -1 },
-  { k: "shared", label: "Charges communes réparties", sign: -1 },
-  { k: "net_result", label: "Résultat net", strong: true },
-  { k: "holding_cost", label: "Coût de détention du stock", sign: -1, help: "Immobilisation de la valeur du stock au taux annuel des réglages" },
-  { k: "economic_result", label: "Résultat économique", strong: true },
+  { k: "net_revenue", label: tx("CA HT après remises") },
+  { k: "cogs", label: tx("Coût des ventes"), sign: -1 },
+  { k: "gross_margin", label: tx("Marge brute"), strong: true },
+  { k: "losses", label: tx("Pertes (destructions, démarque)"), sign: -1 },
+  { k: "direct", label: tx("Charges du site"), sign: -1 },
+  { k: "shared", label: tx("Charges communes réparties"), sign: -1 },
+  { k: "net_result", label: tx("Résultat net"), strong: true },
+  { k: "holding_cost", label: tx("Coût de détention du stock"), sign: -1, help: tx("Immobilisation de la valeur du stock au taux annuel des réglages") },
+  { k: "economic_result", label: tx("Résultat économique"), strong: true },
 ];
 
 export default function RentabilitePage() {
@@ -51,7 +52,7 @@ export default function RentabilitePage() {
   const load = useCallback(async () => {
     const [a, b] = range(period);
     try { setData(await apiFetch<Data>(`/api/v1/intelligence/profitability?from=${a}&to=${b}&allocation=${allocation}`)); setErr(null); }
-    catch (e: any) { setErr(e?.message ?? "Erreur"); }
+    catch (e: any) { setErr(e?.message ?? tx("Erreur")); }
   }, [period, allocation]);
   useEffect(() => { load(); }, [load]);
 
@@ -61,26 +62,26 @@ export default function RentabilitePage() {
   return (
     <AppShell>
       <Page>
-        <Header section="Intelligence" title="Rentabilité par pharmacie"
-                sub={data && <>Du {fr(data.from)} au {fr(data.to)} · charges communes {data.allocation_label}</>}
-                right={<button className={btn} onClick={load}>Actualiser</button>} />
+        <Header section={tx("Intelligence")} title={tx("Rentabilité par pharmacie")}
+                sub={data && <>{tx("Du")} {fr(data.from)} {tx("au")} {fr(data.to)} {tx("· charges communes")} {data.allocation_label}</>}
+                right={<button className={btn} onClick={load}>{tx("Actualiser")}</button>} />
         <div className="flex flex-wrap gap-3">
-          <Tabs label="Période" value={period} onChange={setPeriod} options={[["month", "Ce mois"], ["last", "Mois dernier"], ["3m", "3 derniers mois"], ["year", "Année"]]} />
-          <Tabs label="Répartition des charges communes" value={allocation} onChange={setAllocation} options={[["revenue", "Au prorata du CA"], ["equal", "À parts égales"]]} />
+          <Tabs label={tx("Période")} value={period} onChange={setPeriod} options={[["month", tx("Ce mois")], ["last", tx("Mois dernier")], ["3m", tx("3 derniers mois")], ["year", tx("Année")]]} />
+          <Tabs label={tx("Répartition des charges communes")} value={allocation} onChange={setAllocation} options={[["revenue", tx("Au prorata du CA")], ["equal", tx("À parts égales")]]} />
         </div>
         {err && <Notice kind="error">{err}</Notice>}
         {t && (
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Tile label="CA HT" value={htg(t.net_revenue as number)} sub={`${sites.filter((s) => s.revenue > 0).length} site(s) vendeur(s)`} />
-            <Tile label="Marge brute" value={htg(t.gross_margin as number)} sub={pct(t.net_revenue ? ((t.gross_margin as number) / (t.net_revenue as number)) * 100 : null)} />
-            <Tile label="Résultat net" value={htg(t.net_result as number)} sub={`marge nette ${pct(t.net_margin_pct)}`} tone={(t.net_result as number) < 0 ? "hot" : "ok"} />
-            <Tile label="Charges communes" value={htg(data!.shared_expenses)} sub={<>sans site : <Link className="text-nx-cyan hover:underline" href="/finance">rattacher dans Finance</Link></>} />
+            <Tile label="CA HT" value={htg(t.net_revenue as number)} sub={tx("{0} site(s) vendeur(s)", sites.filter((s) => s.revenue > 0).length)} />
+            <Tile label={tx("Marge brute")} value={htg(t.gross_margin as number)} sub={pct(t.net_revenue ? ((t.gross_margin as number) / (t.net_revenue as number)) * 100 : null)} />
+            <Tile label={tx("Résultat net")} value={htg(t.net_result as number)} sub={tx("marge nette {0}", pct(t.net_margin_pct))} tone={(t.net_result as number) < 0 ? "hot" : "ok"} />
+            <Tile label={tx("Charges communes")} value={htg(data!.shared_expenses)} sub={<>{tx("sans site :")} <Link className="text-nx-cyan hover:underline" href="/finance">{tx("rattacher dans Finance")}</Link></>} />
           </section>
         )}
 
         {sites.length > 0 && (
           <section className="rounded-xl border border-nx-line bg-nx-panel p-4">
-            <h2 className="mb-3 font-semibold">Résultat net par site</h2>
+            <h2 className="mb-3 font-semibold">{tx("Résultat net par site")}</h2>
             <div className="space-y-2">
               {sites.map((s) => (
                 <div key={s.warehouse_id} className="grid grid-cols-[200px_1fr_140px] items-center gap-3 text-sm">
@@ -101,9 +102,9 @@ export default function RentabilitePage() {
           <section className="overflow-x-auto rounded-xl border border-nx-line bg-nx-panel">
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wide text-nx-mute">
-                <tr className="border-b border-nx-line"><th className="px-3 py-3">Compte de résultat</th>
+                <tr className="border-b border-nx-line"><th className="px-3 py-3">{tx("Compte de résultat")}</th>
                   {sites.map((s) => <th key={s.warehouse_id} className="px-3 text-right">{s.name}<div className="normal-case tracking-normal">{s.type}</div></th>)}
-                  <th className="px-3 text-right">Total</th></tr>
+                  <th className="px-3 text-right">{tx("Total")}</th></tr>
               </thead>
               <tbody className="divide-y divide-nx-line">
                 {LINES.map((l) => (
@@ -116,9 +117,9 @@ export default function RentabilitePage() {
                     <td className="px-3 text-right tabular-nums">{htg(((t?.[l.k as string] as number) ?? 0) * (l.sign ?? 1))}</td>
                   </tr>
                 ))}
-                <tr className="text-nx-mute"><td className="px-3 py-2">Marge nette</td>{sites.map((s) => <td key={s.warehouse_id} className="px-3 text-right tabular-nums">{pct(s.net_margin_pct)}</td>)}<td className="px-3 text-right tabular-nums">{pct(t?.net_margin_pct)}</td></tr>
-                <tr className="text-nx-mute"><td className="px-3 py-2">Panier moyen</td>{sites.map((s) => <td key={s.warehouse_id} className="px-3 text-right tabular-nums">{htg(s.basket)}</td>)}<td /></tr>
-                <tr className="text-nx-mute"><td className="px-3 py-2" title="Marge brute annualisée / valeur du stock">Rendement du stock (an)</td>{sites.map((s) => <td key={s.warehouse_id} className="px-3 text-right tabular-nums">{pct(s.roi_stock_pct, 0)}</td>)}<td /></tr>
+                <tr className="text-nx-mute"><td className="px-3 py-2">{tx("Marge nette")}</td>{sites.map((s) => <td key={s.warehouse_id} className="px-3 text-right tabular-nums">{pct(s.net_margin_pct)}</td>)}<td className="px-3 text-right tabular-nums">{pct(t?.net_margin_pct)}</td></tr>
+                <tr className="text-nx-mute"><td className="px-3 py-2">{tx("Panier moyen")}</td>{sites.map((s) => <td key={s.warehouse_id} className="px-3 text-right tabular-nums">{htg(s.basket)}</td>)}<td /></tr>
+                <tr className="text-nx-mute"><td className="px-3 py-2" title={tx("Marge brute annualisée / valeur du stock")}>{tx("Rendement du stock (an)")}</td>{sites.map((s) => <td key={s.warehouse_id} className="px-3 text-right tabular-nums">{pct(s.roi_stock_pct, 0)}</td>)}<td /></tr>
               </tbody>
             </table>
           </section>
@@ -129,13 +130,13 @@ export default function RentabilitePage() {
             <div key={s.warehouse_id} className="rounded-xl border border-nx-line bg-nx-panel p-4">
               <h3 className="font-semibold">{s.name}</h3>
               <div className="mt-2 grid gap-4 sm:grid-cols-2">
-                <ItemList title="Plus forte contribution" items={s.top_items} />
-                <ItemList title="Marge faible (< 10 %)" items={s.weak_items} empty="Aucun article sous 10 % de marge." />
+                <ItemList title={tx("Plus forte contribution")} items={s.top_items} />
+                <ItemList title={tx("Marge faible (< 10 %)")} items={s.weak_items} empty={tx("Aucun article sous 10 % de marge.")} />
               </div>
             </div>
           ))}
         </section>
-        <p className="text-xs text-nx-mute">Coût des ventes = coût d&apos;achat des lots vendus. Les charges sans site sont réparties {data?.allocation_label ?? ""}. Coût de détention au taux annuel de {Math.round((data?.holding_rate ?? 0.2) * 100)} % (réglable dans Modèles IA).</p>
+        <p className="text-xs text-nx-mute">{tx("Coût des ventes = coût d'achat des lots vendus. Les charges sans site sont réparties")} {data?.allocation_label ?? ""}{tx(". Coût de détention au taux annuel de")} {Math.round((data?.holding_rate ?? 0.2) * 100)} {tx("% (réglable dans Modèles IA).")}</p>
       </Page>
     </AppShell>
   );

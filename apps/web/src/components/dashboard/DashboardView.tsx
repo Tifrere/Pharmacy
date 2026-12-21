@@ -1,4 +1,5 @@
 "use client";
+import { tx, locale } from "@/lib/i18n";
 import { useMemo, useState } from "react";
 import { DICT } from "@/lib/dashboard/i18n";
 import { display, money, num, pct, shortDate } from "@/lib/dashboard/format";
@@ -72,7 +73,7 @@ export default function DashboardView({ o, c }: { o: Overview; c: DashboardContr
 
   const k = o.kpis;
   const site = o.warehouses.find((w) => w.id === c.warehouseId);
-  const updated = new Date(o.generated_at).toLocaleTimeString(c.lang === "fr" ? "fr-FR" : "fr-HT", {
+  const updated = new Date(o.generated_at).toLocaleTimeString(locale(), {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -125,7 +126,7 @@ export default function DashboardView({ o, c }: { o: Overview; c: DashboardContr
               options={[7, 30, 90].map((d) => ({ value: d, label: t.days(d) }))}
             />
             <Seg
-              label="Devise"
+              label={tx("Devise")}
               value={c.currency}
               onChange={c.setCurrency}
               options={[
@@ -134,12 +135,12 @@ export default function DashboardView({ o, c }: { o: Overview; c: DashboardContr
               ]}
             />
             <Seg
-              label="Langue / Lang"
+              label={tx("Langue / Language")}
               value={c.lang}
               onChange={c.setLang}
               options={[
                 { value: "fr", label: "FR" },
-                { value: "ht", label: "KR" },
+                { value: "en", label: "EN" },
               ]}
             />
             <button
@@ -269,7 +270,7 @@ export default function DashboardView({ o, c }: { o: Overview; c: DashboardContr
 
         <footer className="flex flex-wrap justify-between gap-2 border-t border-nx-line pt-4 text-xs text-nx-mute">
           <span>{t.aiNote}</span>
-          <span>NEURYNEX Pharmacy · Developed by CARIBEXA</span>
+          <span>{tx("NEURYNEX Pharmacy · Developed by CARIBEXA")}</span>
         </footer>
       </div>
     </div>

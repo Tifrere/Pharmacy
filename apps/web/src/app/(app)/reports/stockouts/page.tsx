@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import AppShell from "@/components/AppShell";
 import { apiFetch } from "@/lib/api";
@@ -21,30 +22,30 @@ export default function StockoutsReportPage() {
   return (
     <AppShell>
       <div className="p-8 space-y-4">
-        <h1 className="text-2xl font-bold">Rapport ruptures de stock</h1>
+        <h1 className="text-2xl font-bold">{tx("Rapport ruptures de stock")}</h1>
         {err && <p className="text-red-600">{err}</p>}
-        {!data && !err && <p>Chargement…</p>}
+        {!data && !err && <p>{tx("Chargement…")}</p>}
         {data && (
           <>
             <p className="text-sm text-slate-500">
-              {data.total_lines} ligne(s) sous le seuil · généré le {new Date(data.generated_at).toLocaleString()}
+              {data.total_lines} {tx("ligne(s) sous le seuil · généré le")} {new Date(data.generated_at).toLocaleString()}
             </p>
             <div className="bg-white border rounded overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-slate-600">
                   <tr>
-                    <th className="text-left px-3 py-2">Code</th>
-                    <th className="text-left px-3 py-2">Nom</th>
-                    <th className="text-left px-3 py-2">Entrepôt</th>
-                    <th className="text-right px-3 py-2">Stock</th>
-                    <th className="text-right px-3 py-2">Seuil</th>
-                    <th className="text-right px-3 py-2">Manque</th>
-                    <th className="text-right px-3 py-2">Suggestion</th>
+                    <th className="text-left px-3 py-2">{tx("Code")}</th>
+                    <th className="text-left px-3 py-2">{tx("Nom")}</th>
+                    <th className="text-left px-3 py-2">{tx("Entrepôt")}</th>
+                    <th className="text-right px-3 py-2">{tx("Stock")}</th>
+                    <th className="text-right px-3 py-2">{tx("Seuil")}</th>
+                    <th className="text-right px-3 py-2">{tx("Manque")}</th>
+                    <th className="text-right px-3 py-2">{tx("Suggestion")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.lines.length === 0 && (
-                    <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">Aucune rupture</td></tr>
+                    <tr><td colSpan={7} className="px-3 py-6 text-center text-slate-400">{tx("Aucune rupture")}</td></tr>
                   )}
                   {data.lines.map((l, i) => (
                     <tr key={i} className="border-t">

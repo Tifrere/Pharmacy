@@ -1,4 +1,5 @@
 "use client";
+import { tx } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -72,11 +73,11 @@ export default function BarcodeScanner({
               className="bg-black text-white px-4 py-2 rounded"
               onClick={startCamera}
             >
-              Ouvrir la caméra
+              {tx("Ouvrir la caméra")}
             </button>
           ) : (
             <button className="border px-4 py-2 rounded" onClick={stopCamera}>
-              Fermer la caméra
+              {tx("Fermer la caméra")}
             </button>
           )}
           <video
@@ -91,7 +92,7 @@ export default function BarcodeScanner({
       <div className="flex gap-2">
         <input
           className="border p-2 rounded flex-1"
-          placeholder="Saisir un code-barres…"
+          placeholder={tx("Saisir un code-barres…")}
           value={manual}
           onChange={(e) => setManual(e.target.value)}
           onKeyDown={(e) => {
@@ -110,7 +111,7 @@ export default function BarcodeScanner({
             }
           }}
         >
-          Scanner
+          {tx("Scanner")}
         </button>
       </div>
     </div>

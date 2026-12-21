@@ -1,5 +1,6 @@
 "use client";
 
+import { tx } from "@/lib/i18n";
 export default function Pagination({
   page, pages, total, size, onPage, onSize,
 }: {
@@ -13,7 +14,7 @@ export default function Pagination({
   return (
     <div className="flex items-center justify-between text-sm text-slate-600">
       <div>
-        {total} résultat{total !== 1 ? "s" : ""}
+        {total} {tx("résultat")}{total !== 1 ? "s" : ""}
         {onSize && (
           <select
             className="ml-2 border rounded px-2 py-1"
@@ -28,7 +29,7 @@ export default function Pagination({
       </div>
       <div className="flex items-center gap-2">
         <button className="border rounded px-2 py-1 disabled:opacity-40" disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
-        <span>Page {page} / {Math.max(pages, 1)}</span>
+        <span>{tx("Page")} {page} / {Math.max(pages, 1)}</span>
         <button className="border rounded px-2 py-1 disabled:opacity-40" disabled={page >= pages} onClick={() => onPage(page + 1)}>›</button>
       </div>
     </div>
