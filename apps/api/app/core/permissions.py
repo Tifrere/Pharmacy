@@ -29,6 +29,8 @@ Permission = Literal[
     "pharmacovigilance.read", "pharmacovigilance.write",
     # Caisse & Finance
     "cash.read", "cash.write", "finance.read", "finance.write",
+    # Dépenses et charges : saisir, valider, régler (catégories, budgets, réglages)
+    "expenses.read", "expenses.write", "expenses.approve", "expenses.manage",
     # Conformité
     "compliance.read", "compliance.write",
     # WhatsApp AI (approve : valider les demandes des clients) et Pharmacy AI
@@ -51,6 +53,7 @@ _BASE_READ = {
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {
+        "expenses.read", "expenses.write", "expenses.approve", "expenses.manage",
         "reports.schedule", "alerts.manage",
         "compliance.read", "compliance.write",
         "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
@@ -81,6 +84,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "exchange_rates.write",
     },
     "pharmacist": {
+        "expenses.read", "expenses.write",
         "reports.schedule", "alerts.manage",
         "compliance.read", "compliance.write",
         "whatsapp.read", "whatsapp.write", "whatsapp.approve", "ai.read", "ai.write",
@@ -147,6 +151,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "pharmacovigilance.read", "pharmacovigilance.write",
     },
     "auditor": {
+        "expenses.read",
         "compliance.read", "whatsapp.read", "ai.read",
         "cash.read", "finance.read",
         "medications.read", "products.read",

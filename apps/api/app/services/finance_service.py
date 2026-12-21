@@ -13,10 +13,9 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models.finance import CashSession, Expense
+from app.models.finance import COUNTED_STATUSES, CashSession, Expense
 from app.models.pos import PosSale
 from app.models.procurement import GoodsReceipt, GoodsReceiptLine
-from app.services import cash_service
 from app.services.dashboard_service import (
     _daily_series,
     _day_start,
@@ -28,24 +27,6 @@ from app.services.dashboard_service import (
 
 def _f(v) -> float:
     return float(v or 0)
-
-
-def create_expense(db: Session, *, data: dict, user_id) -> Expense:
-    """Enregistre une dépense. Payée en espèces depuis une caisse ouverte → sortie de caisse liée."""
-    session_id = data.get("cash_session_id")
-    if data["payment_method"] == "cash" and session_id:
-        s = cash_service.get_open_session(db, session_id)
-    elif session_id:
-        raise cash_service.CashError("Seule une dépense payée en espèces peut sortir d'une caisse")
-    else:
-        s = None
-    e = Expense(**data, created_by=user_id)
-    db.add(e)
-    db.flush()
-    if s:
-        cash_service.add_movement(db, s, direction="out", amount=float(e.amount),
-                                  reason=f"Dépense : {e.description}", user_id=user_id, expense_id=e.id)
-    return e
 
 
 def period_summary(db: Session, tenant_id, first: date, last: date) -> dict:
@@ -66,7 +47,8 @@ def period_summary(db: Session, tenant_id, first: date, last: date) -> dict:
         .where(*_sale_filters(tenant_id, None), PosSale.sold_at >= start, PosSale.sold_at < end)
     ))
 
-    exp_f = [Expense.deleted_at.is_(None), Expense.expense_date >= first, Expense.expense_date <= last]
+    exp_f = [Expense.deleted_at.is_(None), Expense.status.in_(COUNTED_STATUSES),
+             Expense.expense_date >= first, Expense.expense_date <= last]
     by_cat = [
         {"category": c, "amount": round(_f(a), 2), "count": int(n)}
         for c, a, n in db.execute(

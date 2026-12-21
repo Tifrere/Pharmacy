@@ -369,7 +369,7 @@ def _seed_report_samples(db: Session, tenant_id, today, now, catalog, suppliers,
 
 def _seed_cash_and_expenses(db: Session, tenant_id, warehouse_id, today, now, days: int, rnd) -> None:
     """Sessions de caisse des 14 derniers jours (celle du jour reste ouverte) et dépenses courantes."""
-    from app.models.finance import CashMovement, CashSession, Expense
+    from app.models.finance import CashMovement, CashSession
     from app.models.pos import CashRegister
     from app.models.user import User
     from app.services import cash_service
@@ -409,25 +409,148 @@ def _seed_cash_and_expenses(db: Session, tenant_id, warehouse_id, today, now, da
         db.flush()  # clôture écrite avant d'ouvrir la session suivante (une seule ouverte par caisse)
     db.flush()
 
-    # Le loyer, l'électricité et la génératrice sont rattachés à l'officine ; salaires et télécom sont communs
-    monthly = [("loyer", "Loyer du local", 45000, warehouse_id), ("salaires", "Salaires du personnel", 120000, None),
-               ("electricite", "Facture EDH", 8500, warehouse_id), ("telecom", "Internet et téléphone", 2500, None)]
+    _seed_expenses(db, tenant_id, warehouse_id, cashier_id, today, days, rnd)
+
+
+def _seed_expenses(db: Session, tenant_id, warehouse_id, user_id, today, days: int, rnd) -> None:
+    """Module Dépenses : bénéficiaires, récurrences (loyer, salaires, abonnements), dépenses variables,
+    quelques impayées, une en attente de validation, un doublon à repérer, budgets de l'année."""
+    from datetime import UTC, datetime
+
+    from app.models.expense import (
+        ExpenseBudget,
+        ExpenseCategory,
+        ExpensePayment,
+        ExpenseRecurrence,
+        Payee,
+    )
+    from app.models.finance import Expense
+    from app.services import expense_service as xs
+
+    xs.ensure_setup(db, tenant_id)
+    st = xs.settings_for(db, tenant_id)
+    st.approval_threshold, st.receipt_required_above = 25000, 15000
+    sub = {c.name: c.id for c in db.scalars(select(ExpenseCategory).where(ExpenseCategory.parent_id.is_not(None)))}
+    payees = {}
+    for name, kind in [("M. Jean-Baptiste (propriétaire)", "person"), ("Personnel de l'officine", "employee"),
+                       ("EDH", "company"), ("Digicel Business", "company"), ("Sécurité Plus SA", "company"),
+                       ("Station Total Delmas", "company"), ("Cabinet Comptable Pierre", "company"),
+                       ("DGI", "administration"), ("Froid Service", "company"), ("Transport Ti Mak", "person")]:
+        p = Payee(tenant_id=tenant_id, name=name, kind=kind)
+        db.add(p)
+        db.flush()
+        payees[name] = p.id
+    first = today - timedelta(days=days - 1)
+    start = first.replace(day=1)
+    recs = [
+        ("Loyer de l'officine", "location", "Loyer", "M. Jean-Baptiste (propriétaire)", 80000, "HTG", warehouse_id, 5),
+        ("Salaires du personnel", "personnel", "Salaires", "Personnel de l'officine", 150000, "HTG", None, 0),
+        ("Internet et téléphone", "telecom", "Internet", "Digicel Business", 6500, "HTG", None, 10),
+        ("Gardiennage", "securite", "Gardiennage", "Sécurité Plus SA", 18000, "HTG", warehouse_id, 10),
+        ("Logiciel de gestion", "numerique", "Logiciels", None, 99, "USD", None, 0),
+        ("Honoraires du comptable", "services_pro", "Comptable", "Cabinet Comptable Pierre", 12000, "HTG", None, 15),
+    ]
+    for desc, cat, sname, payee, amount, cur, site, due in recs:
+        db.add(ExpenseRecurrence(tenant_id=tenant_id, description=desc, category=cat, subcategory_id=sub.get(sname),
+                                 payee_id=payees.get(payee), warehouse_id=site, amount_currency=amount, currency=cur,
+                                 nature="fixed", payment_method="bank", frequency="monthly", start_date=start,
+                                 next_date=start, due_days=due, auto_validate=True, created_by=user_id))
+    db.flush()
+    xs.generate_due(db, tenant_id, today)
+
+    def add(d, cat, sname, desc, amount, payee=None, method="cash", site=warehouse_id, nature=None):
+        e = xs.create(db, tenant_id, None, {"expense_date": d, "category": cat, "subcategory_id": sub.get(sname),
+                                            "description": desc, "amount": amount, "payee_id": payees.get(payee),
+                                            "payment_method": method, "warehouse_id": site, "nature": nature},
+                      submit=False)
+        e.status, e.created_by, e.approved_at = "validated", user_id, datetime.now(UTC)
+        return e
+
     for back in range(days - 1, -1, -1):
         d = today - timedelta(days=back)
-        if d.day == 1 or back == days - 1:
-            for cat, desc, amount, site in monthly:
-                db.add(Expense(tenant_id=tenant_id, expense_date=d, category=cat, description=desc,
-                               amount=amount, payment_method="bank", warehouse_id=site))
-        if d.weekday() in (0, 3):
-            db.add(Expense(tenant_id=tenant_id, expense_date=d, category="carburant",
-                           description="Gazoline pour la génératrice", warehouse_id=warehouse_id,
-                           amount=round(rnd.uniform(4500, 7500), -2), payment_method="cash"))
+        if d.weekday() in (0, 3):    # carburant de la génératrice, plus cher en été
+            add(d, "energie", "Carburant", "Gazoline pour la génératrice",
+                round(rnd.uniform(5500, 8500) * (1.25 if d.month in (6, 7, 8) else 1), -2), "Station Total Delmas")
         if d.weekday() == 2:
-            db.add(Expense(tenant_id=tenant_id, expense_date=d, category="transport",
-                           description="Livraison depuis le dépôt", amount=round(rnd.uniform(1000, 2500), -2),
-                           payment_method="mobile"))
+            add(d, "transport", "Livraison", "Livraison depuis le dépôt", round(rnd.uniform(1200, 2800), -2),
+                "Transport Ti Mak", "moncash")
+        if d.day == 8:
+            add(d, "energie", "Électricité", "Facture EDH", round(rnd.uniform(7000, 11000), -2), "EDH", "bank")
+            add(d, "administration", "Fournitures", "Sacs, papier thermique, stylos", round(rnd.uniform(2500, 5000), -2))
+        if d.day == 20:
+            add(d, "maintenance", "Climatiseurs", "Entretien des climatiseurs", 6500, "Froid Service", "moncash")
+    # Événements du mois en cours : réparation du réfrigérateur (montant inhabituel), doublon, taxe à payer
+    add(today - timedelta(days=3), "maintenance", "Réfrigérateurs", "Réparation du réfrigérateur des vaccins", 32000,
+        "Froid Service", "bank")
+    add(today - timedelta(days=2), "transport", "Livraison", "Livraison urgente", 2500, "Transport Ti Mak", "moncash")
+    add(today - timedelta(days=1), "transport", "Livraison", "Livraison urgente", 2500, "Transport Ti Mak", "moncash")
+    patente = add(today - timedelta(days=12), "taxes", "Licences", "Patente annuelle", 35000, "DGI", "bank",
+                  site=None)
+    patente.due_date = today + timedelta(days=4)
     db.flush()
 
+    # Règlements : tout ce qui est échu avant ce mois est payé ; ce mois-ci, une partie reste à payer
+    month_start = today.replace(day=1)
+    for e in db.scalars(select(Expense).where(Expense.tenant_id == tenant_id, Expense.status == "validated",
+                                              Expense.deleted_at.is_(None))):
+        if e.id == patente.id:
+            continue
+        keep_open = e.description in ("Réparation du réfrigérateur des vaccins", "Honoraires du comptable")
+        if e.expense_date < month_start or (e.category != "personnel" and not keep_open):
+            method = e.payment_method
+            src = {"cash": "other", "moncash": "mobile_wallet"}.get(method, "bank")
+            db.add(ExpensePayment(tenant_id=tenant_id, expense_id=e.id, paid_on=e.expense_date, amount=e.amount,
+                                  amount_currency=e.amount_currency, currency=e.currency,
+                                  exchange_rate=e.exchange_rate, method=method, source=src, created_by=user_id))
+            e.paid_amount, e.payment_date, e.status = e.amount, e.expense_date, "paid"
+        elif e.category == "personnel":
+            half = round(float(e.amount) / 2, 2)
+            db.add(ExpensePayment(tenant_id=tenant_id, expense_id=e.id, paid_on=e.expense_date, amount=half,
+                                  amount_currency=half, method="bank", source="bank", source_label="Unibank",
+                                  created_by=user_id))
+            e.paid_amount, e.payment_date, e.status = half, e.expense_date, "partial"
+    # Justificatifs de démonstration (reçus PDF) pour les dépenses fixes déjà payées
+    import io
+
+    from reportlab.pdfgen import canvas
+
+    from app.models.expense import ExpenseAttachment
+    db.flush()
+    for e in db.scalars(select(Expense).where(Expense.tenant_id == tenant_id, Expense.recurrence_id.is_not(None),
+                                              Expense.status == "paid")):
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf)
+        c.setFont("Helvetica-Bold", 16)
+        c.drawString(72, 760, "REÇU (démonstration)")
+        c.setFont("Helvetica", 11)
+        for k, line in enumerate([f"N° {e.number}", e.description, f"Date : {e.expense_date:%d/%m/%Y}",
+                                  f"Montant : {float(e.amount_currency):,.2f} {e.currency}".replace(",", " ")]):
+            c.drawString(72, 730 - k * 18, line)
+        c.save()
+        db.add(ExpenseAttachment(tenant_id=tenant_id, expense_id=e.id, filename=f"recu-{e.number}.pdf",
+                                 content_type="application/pdf", size=len(buf.getvalue()), data=buf.getvalue(),
+                                 uploaded_by=user_id))
+    # Une dépense au-dessus du seuil attend la validation du titulaire
+    pend = xs.create(db, tenant_id, None, {"expense_date": today, "category": "marketing", "description":
+                                           "Campagne radio pour la journée santé", "amount": 28000,
+                                           "payment_method": "bank", "warehouse_id": warehouse_id}, submit=False)
+    pend.status, pend.created_by, pend.submitted_at = "pending", user_id, datetime.now(UTC)
+    db.flush()
+
+    # Budgets de l'année : un peu au-dessus de la moyenne observée, énergie volontairement serrée
+    # Moyenne des mois complets (le premier mois de l'historique est partiel), énergie volontairement serrée
+    tight = {"energie": 0.9}
+    full = [xs.add_months(month_start, -i) for i in (1, 2)]
+    totals = xs._monthly_totals(db, full[-1], month_start - timedelta(days=1))
+    avg: dict = {}
+    for d0 in full:
+        for c, a in totals.get((d0.year, d0.month), {}).items():
+            avg[c] = avg.get(c, 0.0) + a / len(full)
+    for m in range(1, 13):
+        for c, a in avg.items():
+            db.add(ExpenseBudget(tenant_id=tenant_id, year=today.year, month=m, category=c,
+                                 amount=round(a * tight.get(c, 1.1), -3)))
+    db.flush()
 
 if __name__ == "__main__":  # pragma: no cover
     from app.core.db import SessionLocal

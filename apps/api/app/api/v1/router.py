@@ -12,6 +12,7 @@ from app.api.v1 import (
     customers,
     dashboard,
     dispensings,
+    expenses,
     exports,
     finance,
     imports,
@@ -75,3 +76,4 @@ api_router.include_router(intelligence.router)
 api_router.include_router(ai.router)
 api_router.include_router(payments.public_router)
 api_router.include_router(payments.router)
+api_router.include_router(expenses.router)

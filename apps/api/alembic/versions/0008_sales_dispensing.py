@@ -4,9 +4,10 @@ Revision ID: 0008_sales_dispensing
 Revises: 0007_reservations
 Create Date: 2025-01-08
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0008_sales_dispensing"
 down_revision = "0007_reservations"

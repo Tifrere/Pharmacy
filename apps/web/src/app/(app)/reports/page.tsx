@@ -60,6 +60,7 @@ const CAT_STYLE: Record<string, string> = {
   management: "text-nx-ok border-nx-ok/40",
   strategic: "text-nx-amber border-nx-amber/40",
   compliance: "text-nx-hot border-nx-hot/40",
+  expenses: "text-violet-300 border-violet-300/40",
 };
 const TONE: Record<string, string> = { ok: "text-nx-ok", warn: "text-nx-amber", bad: "text-nx-hot" };
 const btn = "rounded border border-nx-line px-3 py-1.5 text-sm hover:border-nx-cyan hover:text-nx-cyan disabled:opacity-40";
@@ -119,6 +120,10 @@ export default function ReportsPage() {
   const loadHistory = useCallback(() => {
     apiFetch<Execution[]>("/api/v1/reports/executions?limit=12").then(setHistory).catch(() => {});
     apiFetch<Schedule[]>("/api/v1/reports/schedules").then(setSchedules).catch(() => {});
+  }, []);
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("category");
+    if (c) setCat(c);
   }, []);
   useEffect(() => {
     apiFetch<Catalog>("/api/v1/reports").then(setCatalog).catch((e) => setErr(e?.message ?? "Erreur"));

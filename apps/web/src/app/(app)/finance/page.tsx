@@ -34,10 +34,17 @@ type Expense = {
 };
 
 const CATEGORY: Record<string, string> = {
-  loyer: "Loyer", salaires: "Salaires", electricite: "Électricité (EDH)", carburant: "Carburant / génératrice",
-  transport: "Transport", fournitures: "Fournitures", entretien: "Entretien", telecom: "Téléphone / Internet",
-  taxes: "Taxes (DGI)", banque: "Frais bancaires", autre: "Autre",
+  personnel: "Personnel", location: "Location", energie: "Énergie (EDH, carburant)", telecom: "Télécommunications",
+  transport: "Transport", maintenance: "Maintenance", administration: "Administration", securite: "Sécurité",
+  marketing: "Marketing", services_pro: "Services professionnels", taxes: "Taxes et redevances",
+  services_financiers: "Services financiers", assurances: "Assurances", numerique: "Services numériques", autre: "Autres",
 };
+/* Anciens codes (dépenses saisies avant le module Dépenses & charges) */
+const OLD_CATEGORY: Record<string, string> = {
+  loyer: "Location", salaires: "Personnel", electricite: "Énergie", carburant: "Énergie", fournitures: "Administration",
+  entretien: "Maintenance", banque: "Services financiers",
+};
+const catLabel = (c: string) => CATEGORY[c] ?? OLD_CATEGORY[c] ?? c;
 const METHOD: Record<string, string> = {
   cash: "Espèces", mobile: "MonCash / NatCash", card: "Carte", bank: "Banque",
   insurance: "Assurance (à recevoir)", dispensing_patient: "Part patient (ordonnances)",
@@ -160,7 +167,7 @@ export default function FinancePage() {
 
             <div className="grid gap-5 xl:grid-cols-2">
               <Bars title="Dépenses par catégorie" tone="amber"
-                    rows={data.expenses_by_category.map((c) => ({ label: CATEGORY[c.category] ?? c.category, amount: c.amount }))} fmt={fmt} />
+                    rows={data.expenses_by_category.map((c) => ({ label: catLabel(c.category), amount: c.amount }))} fmt={fmt} />
 
               <Panel title="Sessions de caisse récentes">
                 {sessions.length === 0 ? <p className="text-sm text-nx-mute">Aucune session.</p> : (
@@ -193,8 +200,8 @@ export default function FinancePage() {
             </div>
 
             <Panel title="Dépenses de la période"
-                   right={<button onClick={() => setShowForm((v) => !v)} className="rounded-lg bg-nx-cyan px-3 py-1.5 text-xs font-semibold text-nx-bg hover:shadow-glow">
-                     {showForm ? "Fermer" : "+ Nouvelle dépense"}</button>}>
+                   right={<span className="flex items-center gap-2"><a href="/depenses" className="text-xs text-nx-cyan hover:underline">Module Dépenses &amp; charges →</a><button onClick={() => setShowForm((v) => !v)} className="rounded-lg bg-nx-cyan px-3 py-1.5 text-xs font-semibold text-nx-bg hover:shadow-glow">
+                     {showForm ? "Fermer" : "Saisie rapide"}</button></span>}>
               {showForm && <ExpenseForm openSessions={openSessions} onSaved={async () => { setShowForm(false); await load(); }} />}
               {expenses.length === 0 ? <p className="text-sm text-nx-mute">Aucune dépense sur la période.</p> : (
                 <table className="w-full text-sm">
@@ -207,7 +214,7 @@ export default function FinancePage() {
                     {expenses.map((e) => (
                       <tr key={e.id}>
                         <td className="whitespace-nowrap py-2">{fmtDay(e.expense_date)}</td>
-                        <td className="py-2">{CATEGORY[e.category] ?? e.category}</td>
+                        <td className="py-2">{catLabel(e.category)}</td>
                         <td className="py-2">{e.description}{e.reference && <span className="text-xs text-nx-mute"> · {e.reference}</span>}</td>
                         <td className="py-2">{METHOD[e.payment_method] ?? e.payment_method}{e.cash_session_id && <span className="block text-xs text-nx-mute">sortie de caisse</span>}</td>
                         <td className="py-2 text-right tabular-nums">{fmt(e.amount)}</td>
@@ -263,7 +270,7 @@ function Bars({ title, rows, fmt, tone = "cyan" }: {
 
 function ExpenseForm({ openSessions, onSaved }: { openSessions: Session[]; onSaved: () => void }) {
   const [f, setF] = useState({
-    expense_date: localToday(), category: "carburant", description: "", amount: "",
+    expense_date: localToday(), category: "energie", description: "", amount: "",
     payment_method: "cash", cash_session_id: "", reference: "", warehouse_id: "",
   });
   const [err, setErr] = useState<string | null>(null);

@@ -7,6 +7,15 @@ from app.models.controlled import ControlledRegister
 from app.models.customer import Customer
 from app.models.dispensing import Dispensing, DispensingLine
 from app.models.exchange_rate import ExchangeRate
+from app.models.expense import (
+    ExpenseAttachment,
+    ExpenseBudget,
+    ExpenseCategory,
+    ExpensePayment,
+    ExpenseRecurrence,
+    ExpenseSettings,
+    Payee,
+)
 from app.models.finance import CashMovement, CashSession, Expense
 from app.models.inventory import PhysicalInventory, PhysicalInventoryLine
 from app.models.medication import Medication
@@ -40,7 +49,8 @@ from app.models.whatsapp import (
 __all__ = [
     "FinanceScenario", "ForecastOverride", "ForecastSettings", "StockPolicy",
     "Base", "Tenant", "User", "UserInvitation", "AuditLog",
-    "Medication", "MobilePayment", "Product", "Patient", "Customer", "Supplier",
+    "Medication", "MobilePayment", "ExpenseAttachment", "ExpenseBudget", "ExpenseCategory", "ExpensePayment",
+    "ExpenseRecurrence", "ExpenseSettings", "Payee", "Product", "Patient", "Customer", "Supplier",
     "Warehouse", "WarehouseZone", "WarehouseLocation", "Batch", "StockItem", "StockMovement",
     "PurchaseOrder", "PurchaseOrderLine", "GoodsReceipt", "GoodsReceiptLine",
     "Transfer", "TransferLine", "PhysicalInventory", "PhysicalInventoryLine",

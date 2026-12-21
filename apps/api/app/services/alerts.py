@@ -29,6 +29,7 @@ from app.models.stock import StockItem
 from app.models.tenant import Tenant
 from app.services import notify
 from app.services import pricing_service as ps
+from app.services.expense_service import _n
 
 log = logging.getLogger("neurynex.alerts")
 SEVERITY_ORDER = {"info": 0, "warning": 1, "serious": 2, "critical": 3}
@@ -114,7 +115,7 @@ def _expiry_risk(db: Session) -> list[Finding]:
             "lot_expiry_risk", f"lot_expiry_risk:{r['batch_id']}", "warning",
             f"Invendus probables avant péremption : {r['name']} (lot {r['lot_number']})",
             f"{r['at_risk_qty']:g} unité(s) risquent de périmer le {r['expiry_date'][8:10]}/{r['expiry_date'][5:7]}"
-            f" (valeur {r['at_risk_value']:,.0f} HTG)".replace(",", " "),
+            f" (valeur {_n(r['at_risk_value'])} HTG)",
             r["suggestion"], "/pharmacy-ai", "batch", r["batch_id"], {"at_risk_value": r["at_risk_value"]}))
     return out
 
@@ -195,6 +196,41 @@ def _open_sessions(db: Session) -> list[Finding]:
                                                           CashSession.opened_at < limit))]
 
 
+def _expenses(db: Session) -> list[Finding]:
+    """Dépenses : budget du mois dépassé (ou presque), échéances dépassées, montants anormaux, doublons."""
+    from app.services import expense_service as xs
+    tid = xs.current_tenant(db)
+    if not tid:
+        return []
+    xs.generate_due(db, tid)
+    st = xs.settings_for(db, tid)
+    today = ps.local_today()
+    out = []
+    first, last = xs.month_bounds(today.year, today.month)
+    for r in xs.budget_vs_actual(db, first, last)["rows"]:
+        if r["pct"] is None or r["pct"] < st.budget_alert_pct:
+            continue
+        over = r["pct"] >= 100
+        out.append(Finding("expense_budget", f"expense_budget:{today:%Y-%m}:{r['category']}",
+                           "serious" if over else "warning",
+                           f"Budget {'dépassé' if over else 'presque atteint'} : {r['label']} ({r['pct']:.0f} %)",
+                           f"{_n(r['actual'])} HTG dépensés pour un budget de {_n(r['budget'])} HTG ce mois-ci.", "Vérifier les dépenses de la catégorie ou réviser le budget.",
+                           "/depenses?tab=budgets", "expense_category", r["category"]))
+    for e in xs.overdue(db, today, horizon=-1):
+        rest = float(e.amount) - float(e.paid_amount)
+        out.append(Finding("expense_overdue", f"expense_overdue:{e.id}", "warning",
+                           f"Dépense impayée en retard : {e.number}",
+                           f"{e.description}, reste {_n(rest)} HTG, échéance du {e.due_date:%d/%m/%Y}.", "Régler la dépense ou corriger son échéance.",
+                           f"/depenses?id={e.id}", "expense", str(e.id)))
+    for a in xs.anomalies(db, tid, today):
+        if a["code"] not in ("unusual_amount", "duplicate"):
+            continue
+        out.append(Finding("expense_anomaly", f"expense_anomaly:{a['code']}:{a.get('expense_id')}", "warning",
+                           a["title"], a["detail"], "Vérifier la pièce justificative et le bénéficiaire.",
+                           f"/depenses?id={a.get('expense_id')}", "expense", a.get("expense_id")))
+    return out
+
+
 RULES: list[Rule] = [
     Rule("stock_rupture", "Rupture de stock", "Article vendu dont le stock disponible est nul.", "critical", _reorder),
     Rule("stock_critical", "Rupture prévue avant livraison",
@@ -217,6 +253,13 @@ RULES: list[Rule] = [
          "warning", _anomalies),
     Rule("site_below_min", "Site sous son seuil min",
          "Stock d'un site sous le seuil min appliqué dans Optimisation des stocks.", "warning", _site_policies),
+    Rule("expense_budget", "Budget de dépenses dépassé",
+         "Dépenses du mois d'une catégorie au-delà du seuil d'alerte de son budget (90 % par défaut).", "serious",
+         _expenses),
+    Rule("expense_overdue", "Dépense impayée en retard", "Dépense validée dont l'échéance est passée.", "warning",
+         _expenses),
+    Rule("expense_anomaly", "Dépense anormale",
+         "Montant très au-dessus de l'habitude de la catégorie, ou doublon possible.", "warning", _expenses),
     Rule("cash_session_open", "Caisse non clôturée", f"Session de caisse ouverte depuis plus de {OPEN_SESSION_HOURS} h.",
          "warning", _open_sessions),
 ]

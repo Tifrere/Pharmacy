@@ -4,9 +4,10 @@ Revision ID: 0005_stock_logistics
 Revises: 0004_users_and_invitations
 Create Date: 2025-01-05
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0005_stock_logistics"
 down_revision = "0004_users_and_invitations"

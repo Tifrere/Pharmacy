@@ -22,6 +22,7 @@ CATEGORIES = {
     "operational": "Opérationnels",
     "management": "Gestion",
     "strategic": "Stratégiques",
+    "expenses": "Dépenses & charges",
     "compliance": "Conformité & audit",
 }
 FORMATS = {

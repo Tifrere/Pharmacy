@@ -43,7 +43,7 @@ def list_expenses(
     category: str | None = None,
     page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=200),
 ):
-    base = select(Expense).where(Expense.deleted_at.is_(None))
+    base = select(Expense).where(Expense.deleted_at.is_(None), Expense.status != "cancelled")
     if date_from:
         base = base.where(Expense.expense_date >= date_from)
     if date_to:
@@ -59,9 +59,10 @@ def list_expenses(
 @router.post("/expenses", response_model=ExpenseOut, status_code=201)
 def create_expense(payload: ExpenseCreate, db: Session = Depends(tenant_db),
                    user: User = Depends(require_permission("finance.write"))):
+    from app.services import expense_service
     try:
-        e = finance_service.create_expense(db, data=payload.model_dump(), user_id=user.id)
-    except cash_service.CashError as err:
+        e = expense_service.quick_paid_expense(db, user.tenant_id, user, payload.model_dump())
+    except (cash_service.CashError, expense_service.ExpenseError) as err:
         raise HTTPException(status.HTTP_409_CONFLICT, str(err))
     log_action(db, user, "finance.expense.create", "expense", str(e.id), payload.model_dump())
     return e
@@ -80,5 +81,8 @@ def delete_expense(expense_id: uuid.UUID, db: Session = Depends(tenant_db),
                                 "Dépense payée depuis une caisse déjà clôturée : elle ne peut plus être supprimée")
         for m in db.scalars(select(CashMovement).where(CashMovement.expense_id == e.id)):
             db.delete(m)
+    from app.models.expense import ExpensePayment
+    for p in db.scalars(select(ExpensePayment).where(ExpensePayment.expense_id == e.id)):
+        db.delete(p)
     e.deleted_at = func.now()
     log_action(db, user, "finance.expense.delete", "expense", str(e.id), {"amount": float(e.amount)})

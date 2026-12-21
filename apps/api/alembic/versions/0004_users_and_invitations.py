@@ -4,9 +4,10 @@ Revision ID: 0004_users_and_invitations
 Revises: 0003_soft_delete_search
 Create Date: 2025-01-04
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0004_users_and_invitations"
 down_revision = "0003_soft_delete_search"

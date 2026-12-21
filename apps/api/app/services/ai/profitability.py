@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.models.batch import Batch
 from app.models.dispensing import Dispensing, DispensingLine
-from app.models.finance import Expense
+from app.models.finance import COUNTED_STATUSES, Expense
 from app.models.pos import PosSale, PosSaleLine
 from app.models.stock import StockMovement
 from app.models.warehouse import Warehouse
@@ -75,7 +75,8 @@ def compute(db: Session, first: date, last: date, allocation: str = "revenue") -
         .group_by(StockMovement.warehouse_id, StockMovement.movement_type)):
         losses[w] += _f(v)
 
-    exp_f = [Expense.deleted_at.is_(None), Expense.expense_date >= first, Expense.expense_date <= last]
+    exp_f = [Expense.deleted_at.is_(None), Expense.status.in_(COUNTED_STATUSES),
+             Expense.expense_date >= first, Expense.expense_date <= last]
     direct: dict = defaultdict(float)
     direct_cat: dict = defaultdict(lambda: defaultdict(float))
     shared_cat: dict = defaultdict(float)

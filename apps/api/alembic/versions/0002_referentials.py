@@ -4,9 +4,10 @@ Revision ID: 0002_referentials
 Revises: 0001_init
 Create Date: 2025-01-02
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0002_referentials"
 down_revision = "0001_init"

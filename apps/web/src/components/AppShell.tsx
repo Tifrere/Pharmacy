@@ -42,6 +42,7 @@ const NAV: { section: string; items: Item[] }[] = [
     { label: "Caisse", href: "/caisse" },
     { label: "Prix & promotions", href: "/prix" },
     { label: "Finance", href: "/finance" },
+    { label: "Dépenses & charges", href: "/depenses" },
   ] },
   { section: "Canaux & IA", items: [
     { label: "WhatsApp AI", href: "/whatsapp" },

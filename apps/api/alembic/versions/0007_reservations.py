@@ -4,9 +4,10 @@ Revision ID: 0007_reservations
 Revises: 0006_barcode_and_reports
 Create Date: 2025-01-07
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0007_reservations"
 down_revision = "0006_barcode_and_reports"

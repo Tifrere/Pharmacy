@@ -114,7 +114,7 @@ def test_expenses_and_period_summary(client, registered, registered_other):
     assert kp["gross_margin"] == 520.0
     assert kp["expenses"] == 500.0
     assert kp["net_result"] == 20.0
-    assert {c["category"]: c["amount"] for c in k["expenses_by_category"]} == {"carburant": 400.0, "loyer": 100.0}
+    assert {c["category"]: c["amount"] for c in k["expenses_by_category"]} == {"energie": 400.0, "location": 100.0}   # anciens codes convertis (module Dépenses)
     assert k["cash_sessions"]["open"] == 1
     assert k["daily"][-1] == {"date": today, "revenue": 1000.0, "gross_margin": 520.0, "expenses": 500.0}
 

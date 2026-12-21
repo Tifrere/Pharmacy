@@ -4,8 +4,10 @@ from datetime import date, datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.finance import EXPENSE_CATEGORIES
+from app.services.expense_service import OLD_CATEGORY
 
-CATEGORY_PATTERN = "^(" + "|".join(EXPENSE_CATEGORIES) + ")$"
+# Codes du module Dépenses, et anciens codes de Finance (convertis à l'enregistrement)
+CATEGORY_PATTERN = "^(" + "|".join(sorted(set(EXPENSE_CATEGORIES) | set(OLD_CATEGORY))) + ")$"
 
 
 class RegisterCreate(BaseModel):
@@ -70,7 +72,7 @@ class ExpenseCreate(BaseModel):
     category: str = Field(pattern=CATEGORY_PATTERN)
     description: str = Field(min_length=2, max_length=255)
     amount: float = Field(gt=0)
-    payment_method: str = Field(pattern="^(cash|bank|mobile)$")
+    payment_method: str = Field(pattern="^(cash|bank|mobile|moncash|natcash|card|check)$")
     supplier_id: uuid.UUID | None = None
     cash_session_id: uuid.UUID | None = None
     warehouse_id: uuid.UUID | None = None
@@ -90,3 +92,6 @@ class ExpenseOut(BaseModel):
     warehouse_id: uuid.UUID | None = None
     reference: str | None
     created_at: datetime
+    number: str | None = None
+    status: str = "validated"
+    paid_amount: float = 0

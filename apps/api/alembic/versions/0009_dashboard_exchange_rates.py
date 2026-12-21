@@ -4,9 +4,10 @@ Revision ID: 0009_dashboard
 Revises: 0008_sales_dispensing
 Create Date: 2026-12-14
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "0009_dashboard"
 down_revision = "0008_sales_dispensing"

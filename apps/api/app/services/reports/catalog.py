@@ -12,6 +12,7 @@ from app.models.audit import AuditLog
 from app.models.user import User
 from app.services.dashboard_service import _day_start
 from app.services.reports import builders as b
+from app.services.reports import expenses as xp
 from app.services.reports import extra as x
 from app.services.reports.engine import Column, Kpi, Param, ReportDefinition, ReportResult, Section
 
@@ -285,5 +286,55 @@ REPORTS: list[ReportDefinition] = [
        [Param("patient_id", "Patient", "patient", required=True)]),
     _d("data_integrity", "Intégrité des registres", "compliance", "Mensuel", "Auditeur",
        "Contrôle des registres immuables et anomalies détectées.", "compliance.read", x.data_integrity, PERIOD),
+]
+WEEK = [Param("date_from", "Du", "date_from", default=6), Param("date_to", "Au", "date_to")]
+EXP = "Propriétaire, gestionnaire, comptable"
+REPORTS += [
+    # Dépenses et charges d'exploitation (R24 à R38)
+    _d("expenses_daily", "Rapport journalier des dépenses", "expenses", "Quotidien", EXP,
+       "Dépenses constatées dans la journée, par catégorie, avec le détail et le reste à payer.", "expenses.read",
+       xp.journal("Rapport journalier des dépenses"), [*TODAY_PERIOD, WAREHOUSE]),
+    _d("expenses_weekly", "Rapport hebdomadaire des dépenses", "expenses", "Hebdomadaire", EXP,
+       "Dépenses des 7 derniers jours par catégorie et détail.", "expenses.read",
+       xp.journal("Rapport hebdomadaire des dépenses"), [*WEEK, WAREHOUSE]),
+    _d("expenses_monthly", "Rapport mensuel des dépenses", "expenses", "Mensuel", EXP,
+       "Dépenses du mois : payées, impayées, fixes, variables, par catégorie, détail.", "expenses.read",
+       xp.journal("Rapport mensuel des dépenses"), [*PERIOD, WAREHOUSE]),
+    _d("expenses_yearly", "Rapport annuel des dépenses", "expenses", "Annuel", EXP,
+       "Dépenses de l'année par mois et par catégorie, détail complet.", "expenses.read",
+       xp.journal("Rapport annuel des dépenses"), [*YEAR, WAREHOUSE]),
+    _d("expenses_by_category", "Dépenses par catégorie", "expenses", "Mensuel", EXP,
+       "Montants, parts et reste à payer par catégorie et sous-catégorie.", "expenses.read", xp.by_category,
+       [*PERIOD, WAREHOUSE]),
+    _d("expenses_by_payee", "Dépenses par bénéficiaire", "expenses", "Mensuel", EXP,
+       "Montants payés et dus à chaque bénéficiaire (bailleur, EDH, prestataires, employés…).", "expenses.read",
+       xp.by_payee, [*PERIOD, WAREHOUSE]),
+    _d("expenses_by_site", "Dépenses par pharmacie ou dépôt", "expenses", "Mensuel", "Direction réseau, comptable",
+       "Charges de chaque site et charges communes, croisées par catégorie.", "expenses.read", xp.by_site, PERIOD),
+    _d("expenses_fixed_variable", "Dépenses fixes et variables", "expenses", "Mensuel", EXP,
+       "Répartition fixes / variables par catégorie et seuil de rentabilité.", "expenses.read", xp.fixed_variable,
+       [*PERIOD, WAREHOUSE]),
+    _d("expenses_paid_unpaid", "Dépenses payées et impayées", "expenses", "Hebdomadaire", EXP,
+       "Statuts de paiement et liste du reste à payer par échéance.", "expenses.read", xp.paid_unpaid,
+       [*PERIOD, WAREHOUSE]),
+    _d("expenses_schedule", "Échéancier des dépenses", "expenses", "Hebdomadaire", EXP,
+       "Impayés en retard et à venir, récurrences des prochains jours.", "expenses.read", xp.schedule,
+       [Param("horizon_days", "Horizon (jours)", "int", default=30, min=1, max=365)]),
+    _d("expenses_by_method", "Dépenses par mode de paiement", "expenses", "Mensuel", "Trésorier, comptable",
+       "Décaissements par mode (espèces, banque, MonCash, NatCash…) et par source de financement.",
+       "expenses.read", xp.by_method, [*PERIOD, WAREHOUSE]),
+    _d("expenses_budget", "Budget et réalisations", "expenses", "Mensuel", EXP,
+       "Budget, réalisé, écart et taux d'exécution par catégorie.", "expenses.read", xp.budget,
+       [*PERIOD, WAREHOUSE]),
+    _d("expenses_recurring", "Analyse des dépenses récurrentes", "expenses", "Trimestriel", EXP,
+       "Coût mensuel et annuel des engagements récurrents, échéances générées, variations.", "expenses.read",
+       xp.recurring, YEAR),
+    _d("expenses_forecast", "Prévisions des dépenses", "expenses", "Mensuel", EXP,
+       "Charges attendues des prochains mois par catégorie : récurrences connues et part variable estimée.",
+       "expenses.read", xp.forecast,
+       [Param("months", "Nombre de mois", "int", default=3, min=1, max=12), WAREHOUSE]),
+    _d("income_statement", "Compte de résultat et rentabilité", "expenses", "Mensuel", "Propriétaire, comptable",
+       "CA net, coût des marchandises vendues, marge brute, charges d'exploitation, résultat d'exploitation, "
+       "seuil de rentabilité.", "finance.read", xp.income_statement, [*PERIOD, WAREHOUSE]),
 ]
 BY_CODE = {r.code: r for r in REPORTS}
