@@ -17,6 +17,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.core.config import settings
+from app.core.i18n import get_lang, tr, tr_obj
 from app.services.reports.engine import Column, ReportResult
 
 INK = colors.HexColor("#0f172a")
@@ -27,11 +28,36 @@ BAND = colors.HexColor("#f1f5f9")
 TONES = {"ok": colors.HexColor("#047857"), "warn": colors.HexColor("#b45309"), "bad": colors.HexColor("#b91c1c")}
 
 
+# Cellules de rapport : on traduit aussi les statuts affichés, pas les identifiants
+ROW_SKIP = frozenset({"id", "number", "reference", "lot_number", "lot", "batch", "code", "email", "url", "barcode"})
+
+
+def translate_result(r: ReportResult) -> ReportResult:
+    """Copie anglaise d'un rapport : titres, libellés, notes et cellules de texte."""
+    import copy
+    r = copy.deepcopy(r)
+    r.title, r.subtitle = tr(r.title), tr(r.subtitle)
+    for k in r.kpis:
+        k.label, k.hint = tr(k.label), tr(k.hint) if k.hint else k.hint
+        if isinstance(k.value, str):
+            k.value = tr(k.value)
+    for sec in r.sections:
+        sec.title, sec.note = tr(sec.title), tr(sec.note) if sec.note else sec.note
+        for c in sec.columns:
+            c.label = tr(c.label)
+        sec.rows = [tr_obj(row, skip=ROW_SKIP) for row in sec.rows]
+        if sec.totals:
+            sec.totals = tr_obj(sec.totals, skip=ROW_SKIP)
+    r.notes = [tr(n) for n in r.notes]
+    r.signatures = [tr(x) for x in r.signatures]
+    return r
+
+
 # ---------------------------------------------------------------- formats de valeurs
 
 def _num(v: float, decimals: int) -> str:
     s = f"{v:,.{decimals}f}"
-    return s.replace(",", " ").replace(".", ",")
+    return s if get_lang() == "en" else s.replace(",", " ").replace(".", ",")
 
 
 def fmt_value(v, kind: str) -> str:
@@ -174,7 +200,7 @@ def to_pdf(result: ReportResult, tenant_name: str) -> bytes:
         canvas.drawRightString(size[0] - margin, size[1] - 12 * mm, tenant_name)
         canvas.setStrokeColor(LINE)
         canvas.line(margin, size[1] - 15 * mm, size[0] - margin, size[1] - 15 * mm)
-        canvas.drawString(margin, 9 * mm, f"{result.title} - généré le {generated} (heure d'Haïti)")
+        canvas.drawString(margin, 9 * mm, tr(f"{result.title} - généré le {generated} (heure d'Haïti)"))
         canvas.drawRightString(size[0] - margin, 9 * mm, f"Page {d.page}")
         canvas.restoreState()
 
@@ -187,7 +213,7 @@ def to_pdf(result: ReportResult, tenant_name: str) -> bytes:
             continue
         head = [Paragraph(_esc(sec.title), st["h2"])]
         if not sec.rows:
-            story.append(KeepTogether(head + [Paragraph("Aucune donnée sur la période.", st["note"])]))
+            story.append(KeepTogether(head + [Paragraph(tr("Aucune donnée sur la période."), st["note"])]))
             continue
         story += head + [_section_table(sec, st, width)]
         if sec.note:
@@ -247,16 +273,16 @@ def to_xlsx(result: ReportResult, tenant_name: str) -> bytes:
     wb = Workbook()
     ws = wb.active
     used: set[str] = set()
-    ws.title = _sheet_name("Synthèse", used)
+    ws.title = _sheet_name(tr("Synthèse"), used)
     bold = Font(bold=True)
     head_fill = PatternFill("solid", fgColor="E2E8F0")
     ws.append([result.title])
     ws["A1"].font = Font(bold=True, size=14)
     ws.append([result.subtitle])
-    ws.append([f"{tenant_name} - généré le {_now_local()} (heure d'Haïti)"])
+    ws.append([tr(f"{tenant_name} - généré le {_now_local()} (heure d'Haïti)")])
     ws.append([])
     if result.kpis:
-        ws.append(["Indicateur", "Valeur", "Précision"])
+        ws.append([tr("Indicateur"), tr("Valeur"), tr("Précision")])
         for c in ws[ws.max_row]:
             c.font, c.fill = bold, head_fill
         for k in result.kpis:
@@ -335,6 +361,8 @@ def to_json(result: ReportResult) -> bytes:
 
 
 def render(result: ReportResult, fmt: str, *, tenant_name: str) -> bytes:
+    if get_lang() == "en":
+        result = translate_result(result)
     if fmt == "pdf":
         return to_pdf(result, tenant_name)
     if fmt == "xlsx":

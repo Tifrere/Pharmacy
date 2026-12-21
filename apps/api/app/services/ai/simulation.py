@@ -16,9 +16,11 @@ from datetime import date, timedelta
 
 from pydantic import BaseModel, Field
 
+from app.core.i18n import get_lang
 from app.services.finance_service import period_summary
 from app.services.pricing_service import local_today
 
+MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 
 
@@ -143,7 +145,7 @@ def project(base: dict, p: ScenarioParams, start: date) -> dict:
         if invest_total and payback is None and n >= max(i.month for i in p.investments) and cum - cum_base >= 0:
             payback = n
         months.append({
-            "month": d.isoformat()[:7], "label": f"{MONTHS_FR[d.month - 1]} {d.year}",
+            "month": d.isoformat()[:7], "label": f"{(MONTHS_EN if get_lang() == 'en' else MONTHS_FR)[d.month - 1]} {d.year}",
             "base_sales": round(b_sales, 2), "base_result": round(b_res, 2),
             "sales": round(sales, 2), "gross_margin": round(sales - cogs, 2), "expenses": round(exp, 2),
             "investment": round(invest, 2), "result": round(res, 2),

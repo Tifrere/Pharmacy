@@ -8,6 +8,7 @@ from sqlalchemy import text
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.db import SessionLocal
+from app.core.i18n import LanguageMiddleware
 
 
 @asynccontextmanager
@@ -34,6 +35,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(LanguageMiddleware)
 
 app.include_router(api_router)
 

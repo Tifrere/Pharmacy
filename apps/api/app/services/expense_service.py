@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
+from app.core.i18n import get_lang, tr
 from app.models.expense import (
     ExpenseAttachment,
     ExpenseBudget,
@@ -654,7 +655,13 @@ def first_expense_date(db: Session) -> date | None:
     return db.scalar(select(func.min(Expense.expense_date)).where(*counted()))
 
 
+_MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+              "November", "December"]
+
+
 def _month_label(d: date) -> str:
+    if get_lang() == "en":
+        return f"{_MONTHS_EN[d.month - 1]} {d.year}"
     return ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
             "novembre", "décembre"][d.month - 1] + f" {d.year}"
 
@@ -770,7 +777,7 @@ def insights(db: Session, tenant_id, today: date | None = None) -> list[dict]:
     if over:
         out.append({"kind": "budget", "tone": "hot", "title": "Budget dépassé",
                     "text": "Budget du mois dépassé pour : " + ", ".join(
-                        f"{r['label']} ({r['pct']:.0f} %)" for r in over[:4]) + "."})
+                        f"{tr(r['label'])} ({r['pct']:.0f} %)" for r in over[:4]) + "."})
     return out
 
 
